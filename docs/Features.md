@@ -91,7 +91,7 @@ Linux servers, over SSH. Nothing gets installed.
 | History, uptime over a year, public status page | ● | |
 | Email, Telegram, Slack, Discord, ntfy, webhook | ◐ | Tested with stand-ins |
 | Messages in the browser | ◐ | |
-| Installing the hub from the app | ● | From the Apple apps, on Linux with systemd |
+| Installing the hub from the app | ● | From every app, on Linux with systemd |
 
 ## Vault and sync
 
