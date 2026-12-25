@@ -93,6 +93,6 @@ The workflows in `.github` do not run by themselves. Start them by hand under Ac
 4. Tag the commit and upload what is in `build/release`:
 
    ```sh
-   git tag v0.10.0 && git push origin v0.10.0
-   gh release create v0.10.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.10.0" --notes-file build/release/notes.md
+   git tag v0.11.0 && git push origin v0.11.0
+   gh release create v0.11.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.11.0" --notes-file build/release/notes.md
    ```
