@@ -69,6 +69,15 @@ enum Op {
     Hub,
     HubAccess,
     HubRemove,
+    Machines,
+    /// The other one is an open inspector too: of the machine.
+    LinkMachine { machine: u32 },
+    InviteMachine,
+    EndInvitation { id: String },
+    ApproveMachine { asking: AskingMachine },
+    SaveMachine { machine: LinkedMachine },
+    DropMachine { machine: LinkedMachine },
+    CloseMachines,
 }
 
 #[wasm_bindgen]
@@ -131,6 +140,14 @@ impl Engine {
             Op::SecurityQuick => return json(&i.security_quick().await.map_err(core_error)?),
             Op::Hub => return json(&i.hub().await.map_err(core_error)?),
             Op::HubAccess => return json(&i.hub_access().await.map_err(core_error)?),
+            Op::Machines => return json(&i.machines().await.map_err(core_error)?),
+            Op::LinkMachine { machine } => return json(&i.link_machine(self.inspector(machine)?).await.map_err(core_error)?),
+            Op::InviteMachine => return json(&i.invite_machine().await.map_err(core_error)?),
+            Op::ApproveMachine { asking } => return json(&i.approve_machine(asking).await.map_err(core_error)?),
+            Op::SaveMachine { machine } => return json(&i.save_machine(machine).map_err(core_error)?),
+            Op::EndInvitation { id } => i.end_invitation(id).await,
+            Op::DropMachine { machine } => i.drop_machine(machine).await,
+            Op::CloseMachines => i.close_machines().await,
             Op::HubRemove => i.remove_hub().await,
             Op::Fix { fix } => i.fix_security(fix).await,
             Op::Block { address } => i.block_address(address).await,

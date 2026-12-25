@@ -369,6 +369,14 @@ export interface Inventory { services: Service[]; has_services: boolean; contain
 /** `problem` says why the monitor cannot be put on this server. */
 export interface HubOnServer { processor: string; problem: string | null; build: string | null; port: number | null; running: boolean }
 export interface HubAccess { port: number; key: string }
+export interface MachineOffer { name: string; system: string; user: string; sshd: number; key: string; host_keys: string[] }
+/** A machine that is reached through a server; `port` is on that server. Times are unix seconds. */
+export interface LinkedMachine { id: string; name: string; system: string; user: string; port: number; added: number; online: boolean; since: number | null; seen: number | null }
+/** Waits for approval. The machine shows the same `code`. */
+export interface AskingMachine { id: string; code: string; offer: MachineOffer }
+export interface LinkedMachines { problem: string | null; ready: boolean; outdated: boolean; machines: LinkedMachine[]; asking: AskingMachine[] }
+export interface MachineHost { server_id: string; port: number; host_id: string }
+export interface MachineInvitation { id: string; unix: string; windows: string }
 export type PowerAction = "start" | "stop" | "restart";
 export interface Account { name: string; uid: number; shell: string; admin: boolean; no_password: boolean }
 export interface AllowedKey { user: string; kind: string; bits: number; fingerprint: string; comment: string }

@@ -34,7 +34,7 @@ Files of other apps are read on your device. An export with passwords and privat
 
 ## What the app changes on your servers
 
-Looking changes nothing and installs nothing. These do change a server, and only when you press them: installing a key, the fixes on the Security tab, blocking an address, installing the monitor, the small script behind it, and the Wazuh agent. "Allow Keys Only" is tried out first and taken back if the app cannot get in with a key.
+Looking changes nothing and installs nothing. These do change a server, and only when you press them: installing a key, the fixes on the Security tab, blocking an address, installing the monitor, the small script behind it, the Wazuh agent, and [private access](Private-access.md), which adds an account and a rule for SSH. "Allow Keys Only" is tried out first and taken back if the app cannot get in with a key.
 
 ## How it is tested
 

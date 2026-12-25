@@ -1,0 +1,26 @@
+[Unit]
+Description=Reach this machine with Keymoor, through your own server
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/keymoor-connector/gone
+
+[Service]
+User=keymoor-connector
+ExecStart=/bin/sh /var/lib/keymoor-connector/run
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/keymoor-connector
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

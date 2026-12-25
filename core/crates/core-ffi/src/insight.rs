@@ -56,9 +56,9 @@ pub(crate) enum Root {
 
 #[derive(uniffi::Object)]
 pub struct Inspector {
-    core: Arc<Core>,
-    host: String,
-    prompts: Arc<dyn ConnectionPrompts>,
+    pub(crate) core: Arc<Core>,
+    pub(crate) host: String,
+    pub(crate) prompts: Arc<dyn ConnectionPrompts>,
     root: Mutex<Option<Root>>,
     /// How far the server's clock is ahead of ours, and its time zone.
     clock: Mutex<Option<(f64, i32)>>,
@@ -73,6 +73,9 @@ pub(crate) struct Finished {
     err: String,
 }
 impl Finished {
+    pub(crate) fn new(code: Option<u32>, out: Vec<u8>, err: &[u8]) -> Self {
+        Self { code, out, err: String::from_utf8_lossy(err).into_owned() }
+    }
     pub(crate) fn text(&self) -> String {
         String::from_utf8_lossy(&self.out).into_owned()
     }

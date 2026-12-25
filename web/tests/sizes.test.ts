@@ -91,7 +91,7 @@ for (const byTouch of [false, true])
     await page.getByRole("button", { name: "Show more" }).click();
     await all("host-editor");
     await page.getByRole("complementary").getByRole("button", { name: "Close" }).click();
-    for (const s of ["SFTP", "Forwarding", "Snippets", "Keys", "Logs", "Monitor", "Settings"]) {
+    for (const s of ["SFTP", "Forwarding", "Snippets", "Keys", "Logs", "Monitor", "Machines", "Settings"]) {
       await nav(page, s);
       await page.waitForTimeout(150);
       await all(s.toLowerCase());

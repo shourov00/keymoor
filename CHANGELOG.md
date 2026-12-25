@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- **Private access:** reach a machine at home through a server of your own, without opening a port and without a VPN. The new page Machines lists them and shows which are online. Tested with Linux machines; the parts for a Mac or Windows machine have not been run yet. [How it works](docs/Private-access.md).
+
 ## 0.10.0 (25 December 2026)
 
 Kodescape Shell is now **Keymoor**, with a new icon. It can do the same as version 0.9.0 and is still a beta, for Mac, Windows, Linux, Android, iPhone, iPad and the browser.

@@ -392,7 +392,7 @@ function beep() {
 
 export interface Tab { id: number; tree: Tree<Session>; active: Session; broadcast: boolean; zoomed: boolean; name?: string; color?: string }
 export const tabs = new Store<{ all: Tab[]; active: number }>({ all: [], active: 0 });
-export type Section = "hosts" | "dashboard" | "monitor" | "files" | "forwarding" | "snippets" | "keys" | "logs" | "settings";
+export type Section = "hosts" | "dashboard" | "monitor" | "machines" | "files" | "forwarding" | "snippets" | "keys" | "logs" | "settings";
 export const place = new Store<{ view: "section" | "session"; section: Section; panel: "snippets" | "history" | null }>({ view: "section", section: "hosts", panel: null });
 
 /** Blue, green, orange, purple, cyan, yellow. Red comes last: it looks like something went wrong. */

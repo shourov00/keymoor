@@ -1,6 +1,6 @@
 import type { ToPage, ToWorker, TransferRequest } from "./protocol";
 import type {
-  Conflict, Entry, FileEntry, Fix, ForwardState, HubAccess, HubOnServer, ImportSummary, Inventory, Kind, LoginReport, LogLine, LogPlaces, LogSource, PowerAction, Question, Sample, ServerFacts, SecurityLook, SessionState, ShellEvent, Suggestion, TerminalOptions, TransferReport, TunnelStats, Values, VaultStatus, WebReport,
+  AskingMachine, Conflict, Entry, FileEntry, Fix, ForwardState, HubAccess, HubOnServer, ImportSummary, Inventory, Kind, LinkedMachine, LinkedMachines, LoginReport, LogLine, LogPlaces, LogSource, MachineInvitation, PowerAction, Question, Sample, ServerFacts, SecurityLook, SessionState, ShellEvent, Suggestion, TerminalOptions, TransferReport, TunnelStats, Values, VaultStatus, WebReport,
 } from "./types";
 
 export class CoreError extends Error {
@@ -380,6 +380,15 @@ export class InspectorLink {
   hubInstall = (program: Uint8Array) => this.c.call<HubAccess>("installHub", this.id, program);
   hubAccess = () => this.do<HubAccess>("hub_access");
   hubRemove = () => this.do("hub_remove");
+  machines = () => this.do<LinkedMachines>("machines");
+  /** `machine` is the id of another open inspector. Gives the new host. */
+  linkMachine = (machine: number) => this.do<string>("link_machine", { machine });
+  inviteMachine = () => this.do<MachineInvitation>("invite_machine");
+  endInvitation = (id: string) => this.do("end_invitation", { id });
+  approveMachine = (asking: AskingMachine) => this.do<string>("approve_machine", { asking });
+  saveMachine = (machine: LinkedMachine) => this.do<string>("save_machine", { machine });
+  dropMachine = (machine: LinkedMachine) => this.do("drop_machine", { machine });
+  closeMachines = () => this.do("close_machines");
   wazuhRemove = () => this.do("wazuh_remove");
   async follow(source: LogSource, lines: number, on: { lines(l: LogLine[]): void; notice(text: string): void; ended(problem: string | null): void }): Promise<() => void> {
     const log = await this.c.call<number>("followLog", this.id, source, lines);
