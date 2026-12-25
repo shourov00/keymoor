@@ -4,7 +4,8 @@ import { editHost } from "../screens/HostEditor";
 import { runSnippet } from "../screens/Snippets";
 import { newKey } from "../screens/Keys";
 import { overlay, title, useItems } from "./core";
-import { activeSession, connect, connectTo, go, parseAddress, sessions, shortcuts, shortcutText, showSession } from "./sessions";
+import { here } from "./here";
+import { activeSession, connect, connectTo, go, parseAddress, sessions, shortcuts, shortcutText, showSession, type Section } from "./sessions";
 
 interface Entry { icon: LucideIcon; label: string; sub?: string; kind: string; key?: string; run: () => void }
 
@@ -35,12 +36,13 @@ export function Palette() {
   const found = useMemo(() => {
     const all: Entry[] = [
       ...sessions().map((s) => ({ icon: SquareTerminal, label: s.name, sub: s.view.value.running || s.view.value.directory || "", kind: "Open", run: () => showSession(s) })),
+      ...(here.value.now?.shell ? [{ icon: SquareTerminal, label: "Terminal on this computer", kind: "Open", run: () => connect(null) }] : []),
       ...hosts.map((h) => ({ icon: Server, label: title(h.value), sub: [h.value.username, h.value.address].filter(Boolean).join("@"), kind: "Connect", run: () => connect(h.id) })),
       ...snippets.map((s) => ({ icon: Braces, label: s.value.label, sub: s.value.script.split("\n")[0], kind: session ? "Run here" : "Run", run: () => runSnippet(s) })),
       ...shortcuts.slice(1).filter((s) => !s.needsSession || session).map((s) => ({ icon: Command, label: s.name, kind: "Action", key: shortcutText(s), run: s.run })),
       { icon: Server, label: "New host", kind: "Action", run: () => (go("hosts"), editHost(null)) },
       { icon: KeyRound, label: "New key", kind: "Action", run: () => (go("keys"), newKey()) },
-      ...(["Hosts", "Dashboard", "Monitor", "SFTP", "Snippets", "Keys", "Logs", "Settings"] as const).map((n) => ({ icon: Command, label: n, kind: "Go to", run: () => go(n === "SFTP" ? "files" : n.toLowerCase() as "hosts") })),
+      ...["Hosts", "Dashboard", "Monitor", "SFTP", ...(here.value.now ? ["Forwarding"] : []), "Snippets", "Keys", "Logs", "Settings"].map((n) => ({ icon: Command, label: n, kind: "Go to", run: () => go(n === "SFTP" ? "files" : n.toLowerCase() as Section) })),
     ];
     const list = all.map((e) => ({ e, n: score(query, `${e.label} ${e.sub ?? ""}`) + (score(query, e.label) ? 1 : 0) })).filter((x) => x.n > 1);
     if (query) list.sort((a, b) => b.n - a.n);

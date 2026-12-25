@@ -2,13 +2,15 @@ import { ArrowLeft, BellOff, BellRing, CircleAlert, Copy, Ellipsis, Globe, Heart
 import { useEffect, useMemo, useState } from "react";
 import { ago, attempt, bytes, closeDialog, confirm, copy, count, duration, find, openDialog, openMenu, report, title, toast, useItems } from "../app/core";
 import { checkNow, configOf, forgetServer, lookHere, monitorOf, monitors, refreshChannels, refreshMonitors, removeMonitor, saveMonitor, showMonitor, thisDevice, watchServer, type Beat, type Monitor as Watched, type MonitorHistory, type MonitorTab, type SecurityWatch, type What } from "../app/monitors";
+import { here } from "../app/here";
+import { remote, tryAgain, watcher } from "../app/remote";
 import { server, showDashboard } from "../app/servers";
 import { Store, useStore } from "../app/store";
-import { hub } from "../core/hub";
 import { Button, Dialog, Empty, IconButton, Input, menuAt, SearchField, Segments, Spinner, Switch, type MenuItem } from "../ui";
 import { Chart, Meter, spanName, Tile } from "../ui/charts";
 import { percent, rate } from "./Dashboard";
 import { editMonitor, MonitorEditor, monitorEditing } from "./MonitorEditor";
+import { chooseServer } from "./HubInstall";
 import { Notifications, StatusPage } from "./MonitorSettings";
 import { Header, HostPicker } from "./parts";
 import { Findings, levelKind } from "./ServerSecurity";
@@ -69,10 +71,15 @@ function newMonitor(): MenuItem[] {
   return [...own, null, { label: "Server: load, memory, disks", icon: ServerIcon, action: () => openDialog(<HostPicker title="Which server?" done={([h]) => h && setTimeout(() => void monitorServer(h))} />) }];
 }
 
+/** The hub as a server reaches it, if it can. */
+function hubFrom(host: string | null): string | null {
+  const { at } = remote.value;
+  return monitors.value.address ?? (!at ? location.origin : host === null || at.server === host ? `http://127.0.0.1:${at.port}` : null);
+}
 const local = (address: string) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(address.trim());
 function SetUp({ host }: { host: string }) {
   const h = find("host", host)!.value;
-  const [address, set] = useState(monitors.value.address ?? location.origin);
+  const [address, set] = useState(hubFrom(host) ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [security, setSecurity] = useState(true);
@@ -97,7 +104,7 @@ function SetUp({ host }: { host: string }) {
       <p className="soft">It sends no logs, file names or passwords, and nobody can log in through it. Deleting the monitor removes the script again.</p>
       <Switch label="Watch its security too" hint="Runs as the administrator. Also sends who logged in and from where, the names of users, fingerprints of keys and open ports. You hear about a new login and about changes to users, keys, ports and the SSH server." value={security} onChange={setSecurity} />
       <Input label="Your hub, as this server reaches it" value={address} onChange={set} mono error={error ? sentence(error) + "." : null} hint="Use the address with your domain once the hub runs on a machine of its own." />
-      {local(address) && !/^(localhost|127\.|::1)/.test(h.address) && <p className="note warn"><CircleAlert size={18} aria-hidden /><span>This address means “this computer” to every machine, so {title(h)} would look for the hub on itself.</span></p>}
+      {local(address) && remote.value.at?.server !== host && !/^(localhost|127\.|::1)/.test(h.address) && <p className="note warn"><CircleAlert size={18} aria-hidden /><span>This address means “this computer” to every machine, so {title(h)} would look for the hub on itself.</span></p>}
     </Dialog>
   );
 }
@@ -105,6 +112,7 @@ function SetUp({ host }: { host: string }) {
 export function Monitor() {
   const { list, open, tab, problem } = useStore(monitors, (m) => m);
   const editor = useStore(monitorEditing, (e) => e.now);
+  const waits = useStore(remote, (r) => r.waits);
   useItems("host");
   useEffect(() => { void refreshMonitors(); void refreshChannels().then(lookHere).catch(report); }, []);
   const one = list?.find((m) => m.id === open);
@@ -115,7 +123,7 @@ export function Monitor() {
           <>
             <Header name="Monitor"><span className="grow" />{tab === "monitors" && !!list?.length && <Button kind="primary" icon={Plus} onClick={(e) => openMenu(menuAt(e, newMonitor()))}>New monitor</Button>}</Header>
             <div className="dashtabs" role="tablist" aria-label="Monitor">{tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => monitors.set({ tab: t.id })}>{t.name}</button>)}</div>
-            {problem && <div className="note bad" role="alert"><CircleAlert size={18} aria-hidden /><span className="grow">{problem} What you see may be old; the hub itself goes on watching if it runs.</span></div>}
+            {problem && <div className="note bad" role="alert"><CircleAlert size={18} aria-hidden /><span className="grow">{problem} What you see may be old; the hub itself goes on watching if it runs.</span>{waits && <Button tight onClick={() => { tryAgain(); void refreshMonitors(); void refreshChannels().catch(report); }}>Try again</Button>}</div>}
             {tab === "monitors" && (list ? <List list={list} /> : !problem && <div className="empty"><Spinner /></div>)}
             {tab === "notifications" && <Notifications />}
             {tab === "status" && <StatusPage />}
@@ -128,16 +136,18 @@ export function Monitor() {
 }
 
 function Nudge() {
-  const here = useStore(thisDevice, (h) => h.state);
+  const device = useStore(thisDevice, (h) => h.state);
   const channels = useStore(monitors, (m) => m.channels);
   if (!channels || channels.some((c) => c.on)) return null;
-  return <div className="note warn"><BellOff size={18} aria-hidden /><span className="grow">Nobody is told when something goes down. {here === "off" ? "Turn on messages for this device, or add another way." : "Add a way to reach you."}</span><Button tight onClick={() => monitors.set({ tab: "notifications" })}>Set up</Button></div>;
+  return <div className="note warn"><BellOff size={18} aria-hidden /><span className="grow">Nobody is told when something goes down. {device === "off" ? "Turn on messages for this device, or add another way." : "Add a way to reach you."}</span><Button tight onClick={() => monitors.set({ tab: "notifications" })}>Set up</Button></div>;
 }
 function List({ list }: { list: Watched[] }) {
   const [query, set] = useState("");
+  const alone = useStore(here, (h) => !!h.now);
+  const away = useStore(remote, (r) => !!r.at);
   if (!list.length)
     return (
-      <Empty icon={HeartPulse} title="Know when something goes down" action={<Button kind="primary" icon={Plus} onClick={(e) => openMenu(menuAt(e, newMonitor()))}>New monitor</Button>}>
+      <Empty icon={HeartPulse} title="Know when something goes down" action={<div className="row wrap"><Button kind="primary" icon={Plus} onClick={(e) => openMenu(menuAt(e, newMonitor()))}>New monitor</Button>{alone && !away && <Button icon={ServerIcon} onClick={chooseServer}>Install on a server</Button>}</div>}>
         The hub checks your websites, ports and servers around the clock and sends a message to your devices, also while this app is closed. The hub has to know what to check, so these addresses are not encrypted like your vault.
       </Empty>
     );
@@ -210,7 +220,7 @@ function SecurityOf({ m, host }: { m: Watched; host?: string }) {
   const on = m.kind === "server" && !!m.security;
   useEffect(() => {
     let current = true;
-    if (on) hub<SecurityWatch>(`monitors/${m.id}/security`).then((x) => current && set(x), report);
+    if (on) watcher<SecurityWatch>(`monitors/${m.id}/security`).then((x) => current && set(x), report);
     return () => void (current = false);
   }, [m.id, newest, on]);
   if (!on) return host ? <div className="note"><ShieldCheck size={18} aria-hidden /><span className="grow">Logins and changes to users, keys and open ports are not watched on this server.</span><Button tight onClick={() => setUpServer(host)}>Watch them too</Button></div> : null;
@@ -241,7 +251,7 @@ function Detail({ m }: { m: Watched }) {
   // Long spans hardly change; the short ones follow every check.
   useEffect(() => {
     let current = true;
-    hub<MonitorHistory>(`monitors/${m.id}/history?hours=${hours}&offset=${-new Date().getTimezoneOffset() * 60}`).then((v) => current && set(v), report);
+    watcher<MonitorHistory>(`monitors/${m.id}/history?hours=${hours}&offset=${-new Date().getTimezoneOffset() * 60}`).then((v) => current && set(v), report);
     return () => void (current = false);
   }, [m.id, hours, hours > 24 ? 0 : newest, changes]);
   const calls = m.kind === "heartbeat" || m.kind === "server";
@@ -326,7 +336,7 @@ function ServerCharts({ h }: { h: MonitorHistory }) {
   );
 }
 function CallHere({ m }: { m: Watched }) {
-  const url = `${monitors.value.address ?? location.origin}/api/beat/${m.token}`;
+  const url = `${hubFrom(null)}/api/beat/${m.token}`;
   const line = `curl -fsS -m 10 --retry 3 -o /dev/null ${url}`;
   return (
     <section className="chart">

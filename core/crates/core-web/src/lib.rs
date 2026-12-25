@@ -4,6 +4,7 @@
 
 mod data;
 mod files;
+mod here;
 mod inspect;
 mod page;
 mod relay;
@@ -96,12 +97,15 @@ pub struct Engine {
     core: Arc<Core>,
     page: Page,
     key: SymmetricKey,
+    relay: String,
     terminals: RefCell<HashMap<u32, Arc<Terminal>>>,
     files: RefCell<HashMap<u32, Arc<RemoteFiles>>>,
     transfers: RefCell<HashMap<u32, Arc<TransferControl>>>,
     imports: RefCell<Option<Arc<core_ffi::ImportPreview>>>,
     inspectors: RefCell<HashMap<u32, inspect::Inspecting>>,
     logs: RefCell<HashMap<u32, Arc<core_ffi::Watch>>>,
+    tunnels: RefCell<HashMap<u32, Arc<core_ffi::PortTunnel>>>,
+    doors: RefCell<HashMap<u32, Arc<core_ffi::Door>>>,
 }
 
 #[wasm_bindgen]
@@ -118,18 +122,21 @@ impl Engine {
             }
             None => Store::open_in_memory().map_err(failed)?,
         };
-        relay::install(relay);
+        relay::install(relay.clone());
         let core = Core::with_store(store, Arc::new(Changes::new(&page))).map_err(core_error)?;
         Ok(Self {
             core,
             page,
             key,
+            relay,
             terminals: Default::default(),
             files: Default::default(),
             transfers: Default::default(),
             imports: Default::default(),
             inspectors: Default::default(),
             logs: Default::default(),
+            tunnels: Default::default(),
+            doors: Default::default(),
         })
     }
 
@@ -252,20 +259,21 @@ impl Engine {
         self.core.clone().install_key(key_id, host_id, prompts).await.map_err(core_error)
     }
 
-    /// Reads a file from another app and returns what is in it. Nothing is stored yet.
-    pub fn import_preview(&self, vault: String, format: &str, file: Vec<u8>) -> JsResult<String> {
-        let format = serde_json::from_value(format.into()).map_err(failed)?;
-        let p = self.core.preview_import(vault, format, file).map_err(core_error)?;
+    /// Reads files of other apps and returns what is in them. Nothing is stored yet. `files` maps
+    /// names, or paths in a chosen folder, to byte arrays.
+    pub fn import_preview(&self, vault: String, files: js_sys::Map, password: Option<String>) -> JsResult<String> {
+        let mut all = std::collections::HashMap::new();
+        files.for_each(&mut |v, k| {
+            all.insert(k.as_string().unwrap_or_default(), js_sys::Uint8Array::new(&v).to_vec());
+        });
+        let p = self.core.preview_import(vault, all, password).map_err(core_error)?;
         self.show_import(p)
     }
-    /// `files` maps names relative to the `.ssh` folder to byte arrays.
-    pub fn import_ssh(&self, vault: &str, files: js_sys::Map) -> JsResult<String> {
-        let mut all = std::collections::BTreeMap::new();
-        files.for_each(&mut |v, k| {
-            all.insert(k.as_string().unwrap_or_default().into(), js_sys::Uint8Array::new(&v).to_vec());
-        });
-        let p = self.core.preview_ssh_files(vault, &all).map_err(core_error)?;
-        self.show_import(p)
+    /// A name and the bytes.
+    pub fn export_files(&self, vault: String, format: &str, secrets: bool) -> JsResult<js_sys::Array> {
+        let format = serde_json::from_value(format.into()).map_err(failed)?;
+        let f = self.core.export_files(vault, format, secrets).map_err(core_error)?;
+        Ok(js_sys::Array::of2(&f.name.into(), &js_sys::Uint8Array::from(f.data.as_slice()).into()))
     }
     fn show_import(&self, p: Arc<core_ffi::ImportPreview>) -> JsResult<String> {
         let text = json(&p.summary());

@@ -1,7 +1,8 @@
-import { Activity, Boxes, ChevronRight, CopyPlus, Ellipsis, FileDown, Folder, FolderOpen, HeartPulse, FolderPlus, LayoutGrid, LayoutTemplate, List, Pencil, Play, Plus, RefreshCw, Server, SquareTerminal, Star, Trash2, X } from "lucide-react";
+import { Activity, Boxes, ChevronRight, Cloud, CopyPlus, Ellipsis, FileDown, Folder, FolderOpen, HeartPulse, FolderPlus, LayoutGrid, LayoutTemplate, List, Pencil, Play, Plus, RefreshCw, Server, SquareTerminal, Star, Trash2, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { ago, attempt, confirm, copy, core, count, find, library, openDialog, openMenu, setPreference, sync, title, useItems, usePreference } from "../app/core";
 import { grid, map, readLayout } from "../app/layout";
+import { here } from "../app/here";
 import { connect, connectTo, openLayout, parseAddress, sessions, tabs } from "../app/sessions";
 import { showDashboard } from "../app/servers";
 import { monitorServer } from "./Monitor";
@@ -10,6 +11,7 @@ import type { Entry, Group, Host, Workspace } from "../core/types";
 import { Button, Empty, IconButton, menuAt, SearchField, Segments, type MenuItem } from "../ui";
 import { showFiles } from "./Files";
 import { editGroup, editHost, editing, Editor } from "./HostEditor";
+import { CloudsDialog } from "./Clouds";
 import { ImportDialog } from "./Import";
 import { SyncSetup } from "./Sync";
 import { address, Badge, HostBadge, matching } from "./parts";
@@ -31,10 +33,10 @@ function inside(id: string): Entry<Host>[] {
 }
 const openAll = (list: Entry<Host>[], name?: string) => openLayout(grid(list.map((h) => ({ host: h.id, directory: null }))), name);
 function openWorkspace(w: Workspace) {
-  const panes = w.panes.filter((p) => p.host_id && find("host", p.host_id));
+  const panes = w.panes.filter((p) => (p.host_id ? find("host", p.host_id) : here.value.now?.shell));
   if (!panes.length) return;
   const tree = panes.length === w.panes.length ? readLayout(w.layout, panes.length) : grid(panes.map((_, i) => i));
-  openLayout(map(tree, (i) => ({ host: panes[i].host_id!, directory: panes[i].working_directory })), w.label, { broadcast: w.broadcast, zoomed: w.focus_mode });
+  openLayout(map(tree, (i) => ({ host: panes[i].host_id, directory: panes[i].working_directory })), w.label, { broadcast: w.broadcast, zoomed: w.focus_mode });
 }
 async function duplicate(h: Entry<Host>) {
   const whole = await attempt(core.get("host", h.id));
@@ -79,6 +81,8 @@ export function Hosts() {
   const [group, setGroup] = useState<string | null>(null);
   const [chosen, choose] = useState<string[]>([]);
   const field = useRef<HTMLInputElement>(null);
+  const shell = useStore(here, (h) => !!h.now?.shell);
+  const inApp = useStore(here, (h) => !!h.now);
 
   const path = pathTo(group);
   const at = path.at(-1)?.id ?? null;
@@ -117,6 +121,7 @@ export function Hosts() {
   const more: MenuItem[] = [
     { label: "New group", icon: FolderPlus, action: () => editGroup(null, { parent_id: at }) },
     { label: "Import hosts", icon: FileDown, action: () => openDialog(<ImportDialog />) },
+    ...(inApp ? [{ label: "Cloud accounts", icon: Cloud, action: () => openDialog(<CloudsDialog />) }] : []),
     { label: "Select all", action: () => choose(shown.map((h) => h.id)), disabled: !shown.length },
     null,
     { title: "Sort by" },
@@ -155,6 +160,7 @@ export function Hosts() {
           <SearchField ref={field} value={query} onChange={setQuery} placeholder="Find a host, or type user@address" className="grow" />
           {direct && query && <Button type="submit" kind="primary" icon={SquareTerminal}>Connect</Button>}
           <Button kind={hosts.length && !(direct && query) ? "primary" : undefined} icon={Plus} onClick={() => editHost(null, { group_id: at })}>New host</Button>
+          {shell && <Button icon={SquareTerminal} onClick={() => connect(null)}>Terminal<span className="extra"> here</span></Button>}
           <Segments label="Layout" value={layout} onChange={(v) => void setPreference("hostLayout", v)} options={[{ value: "grid", icon: LayoutGrid, name: "Cards" }, { value: "list", icon: List, name: "List" }]} />
           <IconButton label="More" icon={Ellipsis} onClick={(e) => openMenu(menuAt(e, more))} />
         </form>

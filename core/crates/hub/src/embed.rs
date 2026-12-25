@@ -21,7 +21,7 @@ pub fn start(listener: TcpListener, data: PathBuf, web: PathBuf, failed: impl Fn
     let local = listener.local_addr().map_err(words)?;
     let port = local.port();
     // Google signs people in on `localhost`, but not on 127.0.0.1.
-    let config = Config { listen: String::new(), data, web, public_url: Some(format!("http://localhost:{port}")), relay_to_itself: Some(true) };
+    let config = Config { listen: String::new(), data, web, public_url: Some(format!("http://localhost:{port}")), relay_to_itself: Some(true), app: true };
     let hub = Hub::open(config, local).map_err(|e| match e {
         crate::Error::Internal(why) => why,
         e => e.to_string(),

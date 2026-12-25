@@ -29,7 +29,9 @@ const colors = (mode, p) => [
   ...Object.entries(t.tag).map(([k, v]) => `${p}--tag-${k}: ${v[mode]};`),
   ...Object.entries(t.chart).map(([k, v]) => `${p}--chart-${k}: ${v[mode]};`),
 ].join("\n");
-const fixed = ["radius", "space", "size", "type"].flatMap((g) => Object.entries(t[g]).map(([k, v]) => `  --${g}-${k}: ${v}px;`));
+const fixed = ["radius", "space", "size"].flatMap((g) => Object.entries(t[g]).map(([k, v]) => `  --${g}-${k}: ${v}px;`));
+// Text follows the size that people set in their browser, whose normal is 16.
+fixed.push(...Object.entries(t.type).map(([k, v]) => `  --type-${k}: ${v / 16}rem;`));
 fixed.push(...Object.entries(t.motion).map(([k, v]) => `  --motion-${k}: ${v}ms;`));
 const swift = (hex) => "0x" + hex.slice(1);
 const group = (o, name) => Object.entries(o).map(([k, v]) => `${v.about ? `    /// ${v.about}\n` : ""}    static let ${name(k)} = Color(light: ${swift(v.light)}, dark: ${swift(v.dark)})`).join("\n");

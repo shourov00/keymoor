@@ -55,35 +55,65 @@ None of the files carries a paid signature, so most systems ask once whether you
 
 <img src="docs/images/demo.gif" alt="Connecting to a server, running commands, then its dashboard, services and security page">
 
-| Dashboard | Security of a server |
-|---|---|
-| <img src="docs/images/dashboard.png" alt="Processor, memory, disk and network of a server, live"> | <img src="docs/images/security.png" alt="What to change on a server, and who can get in"> |
-| **Files** | **Terminal in split panes** |
-| <img src="docs/images/files.png" alt="A server's files"> | <img src="docs/images/terminal.png" alt="Two terminals next to each other"> |
-
 ## What it does
 
+[Terminal](#terminal) ·
+[Session logs](#session-logs) ·
+[Connections](#connections) ·
+[Files](#files) ·
+[Dashboard](#dashboard) ·
+[Server logs](#server-logs) ·
+[Security of a server](#security-of-a-server) ·
+[Wazuh](#wazuh) ·
+[Monitor](#monitor) ·
+[Hosts and keys](#hosts-and-keys) ·
+[Import and export](#import-and-export) ·
+[Sync](#sync) ·
+[Protecting the app](#protecting-the-app) ·
+[Make it yours](#make-it-yours)
+
 ### Terminal
+
+<img src="docs/images/terminal.png" alt="Two terminals next to each other">
 
 - Tabs that come back after a restart, up to 16 split panes, focus on one pane
 - Typing in all panes at once
 - Suggestions from your history, snippets, paths on the server and known commands
-- Snippets with variables, run on one server or many
-- Session logs, encrypted, with search, bookmarks, comments, playback and export
-- Themes, also from iTerm2, Windows Terminal, Ghostty and kitty; your own fonts, shortcuts and highlighted words
+- Snippets with variables, run on one server or many, with tags and folders
+- A command palette, and connecting right away with `user@host:port`
 - Pasting a picture or file uploads it and types its path
-- In the [Apple apps](#what-each-version-has): saved workspaces, and an assistant that writes commands and explains output, with your own Anthropic or OpenAI key
+- A message when a long command is done in the background
+- Workspaces: a layout of panes saved under a name
+- An assistant that writes commands and explains output, with your own Anthropic or OpenAI key (in the [apps](#what-each-version-has))
+
+### Session logs
+
+<img src="docs/images/logs.png" alt="The list of session logs, with date, device, host and bookmark">
+
+What was on the screen of a terminal is saved by itself, encrypted like the rest of the vault.
+
+- The last session of every host is kept, and every session you bookmark
+- Search in everything that was on the screen, in names and in comments
+- Sort by date, device, host or bookmark, and write a comment on a log
+- Read a log in its own colours, play it again as it happened, copy it, or save it as text with or without the colours
+- Leave out a single host, or switch logs off for good
+- Logs reach your other devices only if you want them to sync
+- A command history for each host: search it, copy a command, or make a snippet of it
 
 ### Connections
+
+<img src="docs/images/forwarding.png" alt="Port forwarding rules: a database, an admin page, a site shown to the world, and a SOCKS proxy">
 
 - Passwords, keys, certificates, 2FA questions, agent forwarding
 - Post-quantum key exchange; old algorithms only for the hosts where you allow them
 - Jump hosts, SOCKS5 and HTTP proxies, inherited from a group if you like
-- Host keys checked, changed ones stopped
 - Reconnecting by itself, and picking up tmux where it was
-- In the [Apple apps](#what-each-version-has): Mosh, Telnet, and local, remote and dynamic port forwarding. On the Mac also serial ports and local terminals
+- Telnet, and in the [apps](#what-each-version-has) Mosh and local, remote and dynamic port forwarding
+- Serial ports, and terminals on the computer itself (Mac, Windows, Linux)
 
 ### Files
+
+<img src="docs/images/files.png" alt="A server's files">
 
 - Two panes, each this device or a server, and copying from server to server
 - Whole folders, pause and resume, a question when a file exists already
@@ -92,40 +122,134 @@ None of the files carries a paid signature, so most systems ask once whether you
 
 ### Dashboard
 
+<img src="docs/images/dashboard.png" alt="Processor, memory, disk and network of a server, live">
+
 Read over SSH from any Linux server. Nothing gets installed.
 
-- Processor, memory, disks, network and processes, live
-- System journal, log files and containers' logs, live, with search and filters
-- Web traffic from the logs of nginx, Apache and Caddy
-- Logins and failed attempts
+- Processor, memory, disks, network and processes, live; end a process that hangs
 - Services and containers, with start, stop and restart
+- Logins and failed attempts over a day, a week or a month, by address and by name
+
+### Server logs
+
+| The system journal, live | Web traffic |
+|---|---|
+| <img src="docs/images/server-logs.png" alt="The system journal of a server, with errors marked"> | <img src="docs/images/traffic.png" alt="Requests, visitors, errors and the most requested pages of a web server"> |
+
+- The system journal, log files and the logs of containers, live
+- Only warnings or errors, a filter as you type, or a search through the whole log
+- Pause it, and save what you see
+- Requests, visitors, errors, most requested and slowest pages from the logs of nginx, Apache and Caddy
 
 ### Security of a server
 
-- SSH settings, users and their keys, firewall, fail2ban, waiting updates, open ports and containers on one page
-- Buttons that fix what it finds: keys only, fail2ban, automatic security updates
-- Blocking an address that guesses passwords, and letting it in again
-- Putting the [Wazuh](https://wazuh.com) agent on a server, if you run Wazuh
+<img src="docs/images/security.png" alt="What to change on a server, and who can get in">
+
+One page says what is wrong with a server and what is fine:
+
+| It looks at | And tells you about |
+|---|---|
+| The SSH server | Passwords accepted, the administrator logging in, accounts without a password |
+| Users and keys | Who can get in, who has `sudo`, a second administrator, weak keys |
+| The network | Whether a firewall is on, and databases and programs that everybody can reach |
+| Guessed passwords | Whether fail2ban or a similar program locks out an address |
+| Updates | Security updates that wait, whether they install themselves, a restart that is due |
+| Containers | Those with all rights, and those that control Docker |
+| Signs of an intruder | A library that is loaded into every program |
+
+- Buttons fix what they can: **Allow keys only**, **Install fail2ban**, **Install updates by themselves**. Keys only is tried out first and taken back if the app cannot get in
+- Block an address that guesses passwords, and let it in again
+- Let the [monitor](#monitor) watch all of this around the clock
+
+### Wazuh
+
+<img src="docs/images/wazuh.png" alt="Connecting a server to Wazuh: address of the Wazuh server, password, agent name, version and dashboard">
+
+[Wazuh](https://wazuh.com) is a free security platform that reads logs, watches files for changes and looks for known weaknesses on many servers. If you run a Wazuh server, on a machine of your own or in Docker, the app puts its agent on your servers and connects them. You choose:
+
+| Setting | What for |
+|---|---|
+| Your Wazuh server | Its name or address as the server reaches it. Ports 1514 and 1515 must be open there |
+| Password for new agents | Only if your Wazuh server asks for one. The app does not keep it |
+| Name on the Wazuh server | How this server is called there |
+| Agent version | The newest, or the one that fits an older Wazuh server. It stays at that version |
+| Address of your Wazuh dashboard | For a button that opens it |
+
+The Security page then shows whether the agent runs and whether your Wazuh server answers. You can point the agent at another Wazuh server or remove it again. Installing works on systems with apt, dnf or yum. **It has not been tried with a real Wazuh server yet.** What the agent finds is shown by Wazuh itself.
 
 ### Monitor
 
-A small program on a server of yours keeps watching while your devices are off. The Apple apps install it on a server for you. The Windows, Linux and Android apps have it inside and watch while they are open.
+<img src="docs/images/monitor.png" alt="Websites, a port, a backup and a server, with the last checks and their uptime">
 
-- Websites, ports, ping, DNS names, certificates, jobs that call in, load and disks of a server
-- Security around the clock: logins from new addresses, changed users, keys, ports and system files
-- History, uptime over a year and a public status page
+A small program on a server of yours keeps watching while your devices are off. The apps install it on a server for you, over SSH and with nothing open to the internet. The Windows, Linux and Android apps can also watch by themselves while they are open.
+
+- **Websites** (status, words on the page, certificate), **ports**, **ping**, **DNS names**, **jobs that call in** such as backups, and the **load and disks of a server**
+- How often to look, how long to wait, how many failures count, when to remind you, and who is told, for each monitor
+- History, uptime over a year, a public status page, and quiet hours
 - Messages by email, Telegram, Slack, Discord, ntfy, webhook or in the browser
 
-### Vault and sync
+<img src="docs/images/monitor-security.png" alt="What to look at on a watched server, and what changed on it">
 
-- Hosts in nested groups that pass on their settings, tags, identities
-- Making keys, importing them, and installing one on a server; FIDO2 security keys on the Mac
-- Import from `~/.ssh`, PuTTY, MobaXterm, SecureCRT and CSV, and on the Mac from Termius
-- Hosts from AWS, DigitalOcean and Azure in the Apple apps
-- App lock, recovery key, encrypted backup file
-- A check for reused, weak, unused and leaked passwords and keys
-- Sync through your own Firebase project with Google sign-in, on the free plan
-- A list of your devices, and signing one out from afar
+It can watch the security of a server too, and tells you about
+
+- a login from an address that was never used before, and a login after many wrong tries
+- new users, new administrators and new SSH keys
+- a port that is open now, a firewall or fail2ban that stopped
+- changed SSH settings, passwords, `sudo` rights, scheduled jobs and other system files
+
+### Hosts and keys
+
+<img src="docs/images/hosts.png" alt="Hosts and groups with tags">
+
+- Hosts in nested groups that pass on their settings; tags, favourites, logins used by many hosts
+- Making keys, importing them, and installing one on a server; FIDO2 security keys such as YubiKeys (Mac, Windows, Linux)
+- Hosts from AWS, DigitalOcean and Azure (in the [apps](#what-each-version-has))
+
+### Import and export
+
+<img src="docs/images/import.png" alt="Hosts found in the files of Tabby, WinSCP and FileZilla, before they are added">
+
+Moving in takes a minute, and so does moving out. Choose files, a folder or a ZIP archive, and the app finds out what they are. Everything is read on your device.
+
+- **From Termius, directly:** hosts, groups, logins with their passwords, keys, snippets, port forwardings and known hosts, read from Termius on the same computer (Mac, Windows, Linux)
+- **From files of** Ansible, Ásbrú, Cyberduck, electerm, FileZilla, FinalShell, iTerm2, KiTTY, MobaXterm, mRemoteNG, Muon and Snowflake, OpenSSH, PuTTY, Remmina, Royal TS and TSX, SecureCRT, SuperPuTTY, Tabby, Termix, Windows Terminal, WindTerm, WinSCP and Xshell, from CSV tables and `known_hosts`
+- **With the saved passwords** where the other app lets them be read, some after you enter its master password. Jump hosts, folders, port forwardings, proxies and notes come along
+- **Export everything** as one archive, or for one program: OpenSSH with all key files, CSV, JSON, Ansible, electerm, FileZilla, iTerm2, PuTTY, Remmina, Royal TS, Tabby, Termix, WinSCP and `known_hosts`
+- Passwords and private keys only leave if you say so, after a check that it is you
+
+[What is read from which app](docs/Import-and-export.md)
+
+### Sync
+
+<img src="docs/images/sync.png" alt="Sync settings: what is synced, who can open the vault, and the devices">
+
+Hosts, groups, keys, snippets, themes and settings on all your devices, through a Firebase project of your own. The free plan is enough, and Google cannot read what is in it.
+
+- Sign in with Google; the app leads you through the setup once
+- Decide whether passwords and private keys sync, and whether session logs do
+- Let in a new device with a code from one you have, with the recovery key, or with a passphrase
+- See every device, when it was last active and when it signed in; shut one out, and have its vault erased
+- Stop at any time and keep everything here, or delete it all from Firebase
+
+[Setting it up](docs/Sync.md)
+
+### Protecting the app
+
+- Everything is encrypted on the device before it is stored or synced
+- A password for the vault, locking after a time, and Touch ID or Face ID in the Apple apps
+- A new host key is shown to you, and a changed one stops the connection
+- A check for reused, weak and unused passwords and keys, Telnet, old algorithms and agent forwarding, and for passwords that leaked. Only five characters of a password's hash leave the device for that
+- An encrypted backup file
+- No account with us, no usage data, no crash reports
+
+### Make it yours
+
+- Light, dark or like the system, with a terminal theme for each
+- Themes from iTerm2, Windows Terminal, Ghostty and kitty, or your own; a colour for each host, group or terminal
+- Any font, size, cursor, contrast and number of lines
+- Words highlighted by your own rules
+- Your own shortcuts and touch keys in the Apple apps
+- What copies, pastes, rings the bell and asks before closing
 
 [Features](docs/Features.md) says how well each of these was tested, and what has not been tried yet.
 
@@ -135,11 +259,12 @@ A small program on a server of yours keeps watching while your devices are off. 
 |---|:-:|:-:|:-:|:-:|
 | SSH terminals, files, snippets, keys, logs | ✓ | ✓ | ✓ | ✓ |
 | Dashboard, security, monitor, sync | ✓ | ✓ | ✓ | ✓ |
-| Port forwarding, Mosh, Telnet | ✓ | ✓ | | |
-| Assistant, workspaces, hosts from cloud accounts | ✓ | ✓ | | |
-| Installing the monitor on a server | ✓ | ✓ | | |
-| Local terminal, serial port, security keys | ✓ | | | |
-| Import from Termius | ✓ | | | |
+| Telnet, import from files, export | ✓ | ✓ | ✓ | ✓ |
+| Port forwarding, Mosh | ✓ | ✓ | ✓ | |
+| Assistant, hosts from cloud accounts | ✓ | ✓ | ✓ | |
+| Installing the monitor on a server | ✓ | ✓ | ✓ | |
+| Local terminal, serial port, security keys | ✓ | | Windows, Linux | |
+| Reading Termius directly | ✓ | | Windows, Linux | |
 
 The Mac, iPhone and iPad apps are written in SwiftUI. The Windows, Linux and Android apps show the web version in a window of their own and bring everything it needs with them.
 
@@ -159,6 +284,7 @@ The Mac, iPhone and iPad apps are written in SwiftUI. The Windows, Linux and And
 | [Install](docs/Install.md) | Every system, updating, removing |
 | [Features](docs/Features.md) | Everything it can do and how far it was tested |
 | [Web version and monitor](docs/Web-and-monitor.md) | Running the hub, on your computer or a server |
+| [Import and export](docs/Import-and-export.md) | What is read from which app, and every export format |
 | [Sync](docs/Sync.md) | Your own Firebase project or iCloud |
 | [Privacy and security](docs/Privacy-and-security.md) | What is encrypted, what leaves your device |
 | [Building](docs/Building.md) | Source layout, building, tests, releases |

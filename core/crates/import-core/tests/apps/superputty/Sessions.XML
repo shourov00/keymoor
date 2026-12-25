@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfSessionData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <SessionData SessionId="Production/web-1" SessionName="web-1" ImageKey="computer" Host="web1.example.com" Port="2222" Proto="SSH" PuttySession="Default Settings" Username="deploy" ExtraArgs="-i C:\keys\id.ppk" />
+  <SessionData SessionId="old-switch" SessionName="old-switch" ImageKey="computer" Host="192.0.2.20" Port="23" Proto="Telnet" PuttySession="Default Settings" Username="" ExtraArgs="" />
+</ArrayOfSessionData>

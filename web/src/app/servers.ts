@@ -25,6 +25,8 @@ export class Server {
   private opening: Promise<InspectorLink> | null = null;
   /** What a page read the last time, to show it at once when the page is opened again. */
   readonly remembered = new Map<string, unknown>();
+  /** Told how far the monitor's program got while it is being put there. */
+  sent: ((s: [number, number]) => void) | null = null;
   private wanted = false;
   private idle = 0;
   private tries = 0;
@@ -40,6 +42,7 @@ export class Server {
         this.host,
         {
           facts: (facts) => this.view.set({ facts }),
+          sent: (s) => this.sent?.(s),
           sample: (s) => {
             const at = Date.now() / 1000;
             this.tries = 0;

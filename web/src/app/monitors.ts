@@ -1,6 +1,7 @@
-import { browserName, hub } from "../core/hub";
+import { browserName } from "../core/hub";
 import type { Finding, Level, Sample, SecurityFacts, ServerFacts } from "../core/types";
 import { attempt, core, find, title, vault } from "./core";
+import { known, remote, watcher } from "./remote";
 import { server } from "./servers";
 import { go, place } from "./sessions";
 import { Store } from "./store";
@@ -57,8 +58,11 @@ export const monitors = new Store<Watching>({ list: null, address: null, problem
 
 const rank = (m: Monitor) => (m.state === "down" ? 0 : m.troubles.length || m.state === "unsure" ? 1 : m.state === "paused" ? 3 : 2);
 export async function refreshMonitors() {
+  await known;
+  const from = remote.value.at;
   try {
-    const r = await hub<{ monitors: Monitor[]; address: string; public: boolean }>("monitors");
+    const r = await watcher<{ monitors: Monitor[]; address: string; public: boolean }>("monitors");
+    if (remote.value.at !== from) return;
     r.monitors.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
     monitors.set({ list: r.monitors, address: r.public ? r.address : null, problem: "" });
   } catch (e) {
@@ -66,7 +70,8 @@ export async function refreshMonitors() {
   }
 }
 export async function refreshChannels() {
-  const r = await hub<{ channels: Channel[]; push_key: string }>("channels");
+  await known;
+  const r = await watcher<{ channels: Channel[]; push_key: string }>("channels");
   monitors.set({ channels: r.channels, key: r.push_key });
 }
 let round = 0;
@@ -84,12 +89,12 @@ export function configOf(m: Monitor): MonitorConfig {
   return config as MonitorConfig;
 }
 export async function saveMonitor(id: number | null, m: MonitorConfig): Promise<{ id: number; token: string | null }> {
-  const r = id === null ? await hub<{ id: number; token: string | null }>("monitors", { body: m }) : (await hub(`monitors/${id}`, { method: "PUT", body: m }), { id, token: null });
+  const r = id === null ? await watcher<{ id: number; token: string | null }>("monitors", { body: m }) : (await watcher(`monitors/${id}`, { method: "PUT", body: m }), { id, token: null });
   await refreshMonitors();
   return r;
 }
 export async function removeMonitor(id: number) {
-  await hub(`monitors/${id}`, { method: "DELETE" });
+  await watcher(`monitors/${id}`, { method: "DELETE" });
   if (monitors.value.open === id) monitors.set({ open: null });
   await refreshMonitors();
 }
@@ -128,6 +133,8 @@ export const thisDevice = new Store<{ state: Here; id: string }>({ state: "off",
 
 export async function lookHere() {
   const apple = /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  // A server's monitor cannot reach this window's own notifications.
+  if (remote.value.at) return thisDevice.set({ state: "impossible" });
   if (!isSecureContext) return thisDevice.set({ state: "insecure" });
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return thisDevice.set({ state: apple ? "home-screen" : "impossible" });
   if (Notification.permission === "denied") return thisDevice.set({ state: "blocked" });
@@ -155,13 +162,13 @@ export async function tellHere() {
   }
   s ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const { endpoint, keys } = s.toJSON();
-  const r = await hub<{ id: number }>("channels", { body: { kind: "push", name: browserName(), on: true, endpoint, ...keys } });
+  const r = await watcher<{ id: number }>("channels", { body: { kind: "push", name: browserName(), on: true, endpoint, ...keys } });
   await refreshChannels();
   await lookHere();
   return r.id;
 }
 export async function removeChannel(c: Channel) {
-  await hub(`channels/${c.id}`, { method: "DELETE" });
+  await watcher(`channels/${c.id}`, { method: "DELETE" });
   if (c.device && c.device === thisDevice.value.id) await (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.unsubscribe();
   await refreshChannels();
   await lookHere();
@@ -179,4 +186,4 @@ export function followMessages() {
   return () => navigator.serviceWorker?.removeEventListener("message", told);
 }
 core.on("vault", (v: { state: string }) => v.state === "open" || monitors.set({ open: null }));
-export const checkNow = (id: number) => attempt(hub(`monitors/${id}/check`, { method: "POST" }).then(() => new Promise((r) => setTimeout(r, 900))).then(refreshMonitors));
+export const checkNow = (id: number) => attempt(watcher(`monitors/${id}/check`, { method: "POST" }).then(() => new Promise((r) => setTimeout(r, 900))).then(refreshMonitors));

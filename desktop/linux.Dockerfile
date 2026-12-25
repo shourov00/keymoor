@@ -1,7 +1,7 @@
 # The Linux app as .deb, .rpm and .tar.gz. Used by scripts/release-linux.sh.
 # An older Debian, so that it also runs on systems that are not the newest: Ubuntu 24.04, Debian 12, Fedora 40 and later.
 FROM rust:1.97.0-slim-bookworm AS build
-RUN apt-get update -q && apt-get install -yq --no-install-recommends g++ cmake make pkg-config libwebkit2gtk-4.1-dev rpm >/dev/null
+RUN apt-get update -q && apt-get install -yq --no-install-recommends g++ cmake make pkg-config libudev-dev libwebkit2gtk-4.1-dev rpm >/dev/null
 WORKDIR /src
 COPY core core
 COPY desktop desktop

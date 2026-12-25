@@ -1,13 +1,12 @@
-import { Activity, Braces, CircleCheck, CircleX, Command, Ellipsis, FolderOpen, HeartPulse, KeyRound, Lock, PanelLeft, Plus, ScrollText, Server, Settings as Gear, SquareTerminal, X, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Activity, Braces, CircleCheck, CircleX, Command, Ellipsis, FolderOpen, HeartPulse, KeyRound, Lock, PanelLeft, Plus, ScrollText, Server, Settings as Gear, SquareTerminal, Waypoints, X, type LucideIcon } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { product } from "../product";
 import { Dashboard } from "../screens/Dashboard";
 import { Files } from "../screens/Files";
+import { Forwarding } from "../screens/Forwarding";
 import { Hosts } from "../screens/Hosts";
 import { Keys } from "../screens/Keys";
-import { Logs } from "../screens/Logs";
 import { Monitor } from "../screens/Monitor";
-import { Settings } from "../screens/Settings";
 import { Knock } from "../screens/Sync";
 import { Snippets } from "../screens/Snippets";
 import { TerminalArea } from "../screens/Terminal";
@@ -17,22 +16,31 @@ import { android } from "./android";
 import { AskDialog } from "./Ask";
 import { startOnAndroid } from "./back";
 import { closeDialog, core, dismiss, openMenu, overlay, sync, usePreference, vault } from "./core";
+import { here, lookHere } from "./here";
 import { leaves } from "./layout";
 import { followMessages, monitors } from "./monitors";
 import { Palette } from "./Palette";
-import { activeTab, askToClose, change, close, colorOf, connect, go, moveTab, place, restore, sessions, showTab, tabs, type Section, type Session, type Tab } from "./sessions";
+import { activeTab, askToClose, change, close, colorOf, connect, go, loadTerminals, moveTab, place, restore, sessions, showTab, tabs, type Section, type Session, type Tab } from "./sessions";
 import { Store, useStore } from "./store";
+import "./tunnels";
+import "./usb";
 
-const sections: { id: Section; name: string; icon: LucideIcon; phone?: boolean }[] = [
+/** `app` marks what works only in an app, not in a browser. */
+const everything: { id: Section; name: string; icon: LucideIcon; phone?: boolean; app?: boolean }[] = [
   { id: "hosts", name: "Hosts", icon: Server, phone: true },
   { id: "dashboard", name: "Dashboard", icon: Activity, phone: true },
   { id: "monitor", name: "Monitor", icon: HeartPulse, phone: true },
   { id: "files", name: "SFTP", icon: FolderOpen, phone: true },
+  { id: "forwarding", name: "Forwarding", icon: Waypoints, app: true },
   { id: "snippets", name: "Snippets", icon: Braces },
   { id: "keys", name: "Keys", icon: KeyRound },
   { id: "logs", name: "Logs", icon: ScrollText },
   { id: "settings", name: "Settings", icon: Gear },
 ];
+const useSections = () => {
+  const inApp = useStore(here, (h) => !!h.now);
+  return everything.filter((s) => inApp || !s.app);
+};
 export const wide = new Store({ sidebar: localStorage.getItem("sidebar") !== "rail" });
 wide.subscribe(() => localStorage.setItem("sidebar", wide.value.sidebar ? "full" : "rail"));
 
@@ -49,6 +57,7 @@ function Sidebar({ rail }: { rail: boolean }) {
   const { status } = useStore(vault, (v) => v);
   const stuck = useStore(sync, (s) => s.phase === "locked" || s.phase === "signed_out" || s.phase === "failed");
   const down = useStore(monitors, countDown);
+  const sections = useSections();
   return (
     <nav className={"sidebar" + (rail ? " rail" : "")} aria-label="Sections">
       <div className="brand">
@@ -76,6 +85,7 @@ function PhoneBar() {
   const { view, section } = useStore(place, (p) => p);
   const count = useStore(tabs, (t) => t.all.length);
   const down = useStore(monitors, countDown);
+  const sections = useSections();
   const more = sections.filter((s) => !s.phone);
   return (
     <nav className="phonebar" aria-label="Sections">
@@ -137,7 +147,7 @@ function TabStrip() {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => { strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [active, all.length]);
   if (!all.length || (phone && view === "section")) return null;
-  const home = sections.find((s) => s.id === section)!;
+  const home = everything.find((s) => s.id === section)!;
   return (
     <div className="tabstrip">
       <button type="button" className="home" aria-current={view === "section" ? "page" : undefined} aria-label={home.name} title={home.name} onClick={() => place.set({ view: "section" })}><home.icon size={17} aria-hidden /></button>
@@ -149,16 +159,20 @@ function TabStrip() {
   );
 }
 
-const screens: Record<Section, () => React.ReactNode> = { hosts: Hosts, dashboard: Dashboard, monitor: Monitor, files: Files, snippets: Snippets, keys: Keys, logs: Logs, settings: Settings };
+const later = { logs: () => import("../screens/Logs"), settings: () => import("../screens/Settings") };
+const Logs = lazy(() => later.logs().then((m) => ({ default: m.Logs })));
+const Settings = lazy(() => later.settings().then((m) => ({ default: m.Settings })));
+const screens: Record<Section, React.ComponentType> = { hosts: Hosts, dashboard: Dashboard, monitor: Monitor, files: Files, forwarding: Forwarding, snippets: Snippets, keys: Keys, logs: Logs, settings: Settings };
 
 export function Shell() {
   const phone = useMedia("(max-width: 699px)");
   const narrow = useMedia("(max-width: 1099px)");
   const full = useStore(wide, (w) => w.sidebar);
   const { view, section } = useStore(place, (p) => p);
-  useEffect(() => (restore(), android && startOnAndroid(android), followMessages()), []);
+  useEffect(() => { const t = setTimeout(() => { for (const load of [loadTerminals, later.logs, later.settings]) load().catch(() => {}); }, 300); return () => clearTimeout(t); }, []);
+  useEffect(() => (void lookHere().then(restore), android && startOnAndroid(android), followMessages()), []);
   useEffect(() => {
-    document.title = view === "session" ? `${activeTab()?.active.name ?? ""} · ${product.name}` : `${sections.find((s) => s.id === section)!.name} · ${product.name}`;
+    document.title = view === "session" ? `${activeTab()?.active.name ?? ""} · ${product.name}` : `${everything.find((s) => s.id === section)!.name} · ${product.name}`;
   });
   const Screen = screens[section];
   return (
@@ -167,7 +181,7 @@ export function Shell() {
       <main>
         <TabStrip />
         {/* Kept while a terminal shows, so nothing typed there is lost. */}
-        <div className="screen" hidden={view !== "section"}><Screen key={section} /></div>
+        <div className="screen" hidden={view !== "section"}><Suspense><Screen key={section} /></Suspense></div>
         {view === "session" && <TerminalArea phone={phone} />}
       </main>
       {phone && view === "section" && <PhoneBar />}

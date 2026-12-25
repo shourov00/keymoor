@@ -1,22 +1,24 @@
 //! Importers never fail as a whole: what cannot be understood is left out and listed in `warnings`.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(feature = "ffi")]
+uniffi::setup_scaffolding!();
+
+mod apps;
 mod chromium;
 mod export;
 mod known;
 mod managers;
 mod ssh_config;
 mod table;
-#[cfg(not(target_arch = "wasm32"))]
 mod termius;
+mod writers;
 
-pub use export::{to_csv, to_ssh_config, ExportSource};
+pub use apps::{read, sources, ImportSource};
+pub use export::{export, pack, targets, ExportFormat, ExportTarget, ExportedFile};
 pub use known::known_hosts;
-pub use managers::{mobaxterm, putty, securecrt};
-pub use ssh_config::{ssh_config, ssh_config_files};
 pub use table::csv;
-#[cfg(not(target_arch = "wasm32"))]
-pub use termius::termius;
+pub use chromium::{database_files, Files};
+pub use termius::{termius, termius_files};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -31,6 +33,8 @@ pub enum ImportError {
     Read(#[from] std::io::Error),
     #[error("the key does not fit this data")]
     Key,
+    #[error("no program that this app knows writes files like this")]
+    Unknown,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +54,8 @@ pub struct Import {
     pub rules: Vec<Entry<PortRule>>,
     pub known_hosts: Vec<Entry<KnownHost>>,
     pub warnings: Vec<String>,
+    /// Passwords are missing because the other program protects them with one of its own.
+    pub locked: bool,
 }
 
 /// New ids of entries that turned out to be in the vault, with the ids they have there.
@@ -73,7 +79,7 @@ impl Moved {
     }
     fn settings(&self, s: &mut Settings) {
         self.update([&mut s.identity_id, &mut s.key_id, &mut s.startup_snippet_id].into_iter().flatten());
-        self.update(s.jump_host_ids.iter_mut().flatten());
+        self.update(s.jump_host_ids.iter_mut().chain(&mut s.agent_key_ids).flatten());
     }
 }
 
@@ -104,7 +110,12 @@ impl Import {
     /// Leaves out what is already in the vault, so importing twice adds nothing. The rest then refers
     /// to the existing entries. Returns the number of hosts left out.
     pub fn skip_existing(&mut self, existing: &Import) -> usize {
-        let same = |h: &Host| (h.address.to_lowercase(), h.settings.port.unwrap_or(22), h.settings.username.clone().unwrap_or_default(), h.label.clone());
+        self.skip_existing_as(existing, true)
+    }
+    /// Programs shorten names in different ways, so between their files only the login counts.
+    fn skip_existing_as(&mut self, existing: &Import, by_name: bool) -> usize {
+        let label = |h: &Host| if by_name { h.label.clone() } else { String::new() };
+        let same = |h: &Host| (h.address.to_lowercase(), h.settings.port.unwrap_or(22), h.settings.username.clone().unwrap_or_default(), label(h));
         let known: HashMap<_, _> = existing.hosts.iter().map(|e| (same(&e.value), e.id.clone())).collect();
         let mut moved = Moved::default();
         self.hosts.retain(|h| moved.keep(&h.id, known.get(&same(&h.value))));
@@ -148,6 +159,56 @@ impl Import {
             self.groups.retain(|g| used.contains(&g.id));
         }
         hosts
+    }
+
+    fn append(&mut self, mut other: Import) {
+        // The same folders in both become one.
+        let mut moved = Moved::default();
+        other.groups.retain_mut(|g| {
+            moved.update(&mut g.value.parent_id);
+            let same = |b: &&Entry<Group>| b.value.label == g.value.label && b.value.parent_id == g.value.parent_id;
+            moved.keep(&g.id, self.groups.iter().find(same).map(|b| &b.id))
+        });
+        other.hosts.iter_mut().for_each(|h| moved.update(&mut h.value.group_id));
+        self.groups.extend(other.groups);
+        self.hosts.extend(other.hosts);
+        self.keys.extend(other.keys);
+        self.identities.extend(other.identities);
+        self.snippet_folders.extend(other.snippet_folders);
+        self.snippets.extend(other.snippets);
+        self.rules.extend(other.rules);
+        self.known_hosts.extend(other.known_hosts);
+        other.warnings.into_iter().for_each(|w| self.warn(w));
+        self.locked |= other.locked;
+    }
+    /// Gives every entry a new id.
+    fn renew(&mut self) {
+        fn all<T>(moved: &mut Moved, list: &mut [Entry<T>]) {
+            for e in list {
+                let id = uuid::Uuid::new_v4().simple().to_string();
+                moved.0.insert(std::mem::replace(&mut e.id, id.clone()), id);
+            }
+        }
+        let mut moved = Moved::default();
+        all(&mut moved, &mut self.groups);
+        all(&mut moved, &mut self.hosts);
+        all(&mut moved, &mut self.keys);
+        all(&mut moved, &mut self.identities);
+        all(&mut moved, &mut self.snippet_folders);
+        all(&mut moved, &mut self.snippets);
+        all(&mut moved, &mut self.rules);
+        all(&mut moved, &mut self.known_hosts);
+        for g in &mut self.groups {
+            moved.update(&mut g.value.parent_id);
+            moved.settings(&mut g.value.settings);
+        }
+        for h in &mut self.hosts {
+            moved.update(&mut h.value.group_id);
+            moved.settings(&mut h.value.settings);
+        }
+        self.identities.iter_mut().for_each(|i| moved.update(&mut i.value.key_id));
+        self.snippets.iter_mut().for_each(|s| moved.update(s.value.folder_id.iter_mut().chain(&mut s.value.target_host_ids)));
+        self.rules.iter_mut().for_each(|r| moved.update([&mut r.value.host_id]));
     }
 
     pub fn into_items(self) -> Vec<(Kind, String, Map<String, Value>)> {

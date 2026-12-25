@@ -1,4 +1,4 @@
-use crate::{chromium, known_hosts, push, ssh_config::key, Entry, Import, ImportError};
+use crate::{chromium, known_hosts, Files, push, ssh_config::key, Entry, Import, ImportError};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use poly1305::{universal_hash::KeyInit, Poly1305};
 use salsa20::cipher::{KeyIvInit, StreamCipher};
@@ -26,8 +26,11 @@ const SYSTEMS: &[&str] = &[
 /// Reads the database of Termius for the desktop. It has no export, so this follows the format of
 /// version 10. `local_key` is what Termius keeps in the system's keychain, as base64.
 pub fn termius(folder: &Path, local_key: &str) -> Result<Import, ImportError> {
+    termius_files(&chromium::database_files(folder)?, local_key)
+}
+pub fn termius_files(files: &Files, local_key: &str) -> Result<Import, ImportError> {
     let local_key: [u8; 32] = STANDARD.decode(local_key.trim()).ok().and_then(|k| k.try_into().ok()).ok_or(ImportError::Key)?;
-    let found = chromium::read(folder, "local_id")?;
+    let found = chromium::read(files, "local_id")?;
     if !found.stores.contains_key("hosts") && found.damaged == 0 {
         return Err(ImportError::Format);
     }

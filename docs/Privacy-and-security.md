@@ -8,13 +8,14 @@
 | The encrypted vault | Your Firebase project or your iCloud | Only if you switch on sync |
 | Addresses to check, tokens for messages | Your own hub | Only if you use the monitor |
 | Your question, and the output you want explained | Anthropic or OpenAI, with your own API key | Only when you use the assistant |
+| The access key of a cloud account | AWS, DigitalOcean or Azure | Only when you fetch hosts from it |
 | Five characters of a password's hash | haveibeenpwned.com | Only when you ask for the leak check |
 
 There is no usage data, no crash report and no server of ours in between.
 
 ## The vault
 
-- Every entry is encrypted on the device. The key is in the system's Keychain, or, in the browser, stored so that the page cannot export it, and optionally behind a password.
+- Every entry is encrypted on the device. The key is in the system's Keychain, or, in the browser and the apps for Windows and Android, stored so that the page cannot export it. On Linux the desktop's keyring guards it. A password on top is optional.
 - Entries are tied to their place, so a sync service cannot swap, move or replay them unnoticed.
 - The recovery key is the only way back if all devices are lost. We cannot reset it.
 
@@ -24,6 +25,12 @@ There is no usage data, no crash report and no server of ours in between.
 - Old, weak algorithms are off until you switch them on for a single host.
 - In the web version SSH runs in the browser. The hub sees encrypted bytes only.
 - The Windows, Linux and Android apps bring their own hub. It listens on this device only and answers nobody without the app's key. Google signs you in within your browser, which hands the result to the app through a one-time address.
+- The hub inside these apps also opens ports, local terminals and serial ports, reads Termius and asks a plugged-in security key, for the window of the app only. A hub on a server has none of this.
+- Telnet encrypts nothing. In the web version the hub could read it too.
+
+## Import and export
+
+Files of other apps are read on your device. An export with passwords and private keys is a plain file, which is why it asks for your vault's password, Touch ID or Face ID first, if you use one.
 
 ## What the app changes on your servers
 

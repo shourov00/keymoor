@@ -7,6 +7,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -80,6 +81,7 @@ public final class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        // The page asks for the size of text itself; this would also stretch the letters of the terminal out of their cells.
         s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " KodescapeShell/android");
         // Only our own page is ever shown here, so nobody else reaches it.
@@ -178,6 +180,12 @@ public final class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         back();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (page != null) page.evaluateJavascript("dispatchEvent(new Event('textsize'))", null);
     }
 
     void look(boolean light) {

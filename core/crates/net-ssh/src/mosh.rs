@@ -2,16 +2,20 @@
 //! screen, so apply it only when it starts from the state shown; the server falls back to it itself.
 
 use crate::pty::pty_pair;
+use crate::rt::Instant;
 use crate::{NetError, PtyEvent, PtyInput, PtySize, PtyStream, Result, SshConnection};
 use base64::{prelude::BASE64_STANDARD_NO_PAD as B64, Engine};
 use ocb3::aead::{Aead, KeyInit};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
+#[cfg(not(target_arch = "wasm32"))]
 use std::net::SocketAddr;
 use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
 use tokio::net::UdpSocket;
+#[cfg(target_arch = "wasm32")]
+use crate::here::Udp as UdpSocket;
 use tokio::sync::mpsc;
-use tokio::time::Instant;
 
 type Cipher = ocb3::Ocb3<aes::Aes128, ocb3::consts::U12, ocb3::consts::U16>;
 
@@ -56,9 +60,16 @@ pub async fn open_mosh(conn: &SshConnection, address: &str, o: &MoshOptions) -> 
             format!("Mosh did not start: {}", out.trim())
         }));
     };
+    #[cfg(target_arch = "wasm32")]
+    let addr = Some((address.to_owned(), port));
+    #[cfg(not(target_arch = "wasm32"))]
     let addr = tokio::net::lookup_host((address, port)).await.ok().and_then(|mut a| a.next());
     connect(addr.ok_or_else(|| NetError::Dns(address.into()))?, key, o.size).await
 }
+#[cfg(not(target_arch = "wasm32"))]
+type Address = SocketAddr;
+#[cfg(target_arch = "wasm32")]
+type Address = (String, u16);
 
 fn parse_connect(out: &str) -> Option<(u16, [u8; 16])> {
     let mut w = out.lines().find_map(|l| l.trim().strip_prefix("MOSH CONNECT "))?.split_whitespace();
@@ -66,12 +77,13 @@ fn parse_connect(out: &str) -> Option<(u16, [u8; 16])> {
     Some((port, B64.decode(w.next()?.trim_end_matches('=')).ok()?.try_into().ok()?))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn connect_mosh(addr: SocketAddr, key: &str, size: PtySize) -> Result<PtyStream> {
     let key = B64.decode(key).ok().and_then(|k| k.try_into().ok());
     connect(addr, key.ok_or_else(|| NetError::Other("this is not a Mosh key".into()))?, size).await
 }
 
-async fn connect(addr: SocketAddr, key: [u8; 16], size: PtySize) -> Result<PtyStream> {
+async fn connect(addr: Address, key: [u8; 16], size: PtySize) -> Result<PtyStream> {
     let (stream, (input, output)) = pty_pair();
     let mut m = Mosh::new(addr, key, size).await?;
     // The first answer proves that UDP gets through both ways.
@@ -86,7 +98,7 @@ async fn connect(addr: SocketAddr, key: [u8; 16], size: PtySize) -> Result<PtySt
     let first = first.await.map_err(|_| {
         NetError::Refused("Mosh started, but no answer arrived. A firewall probably blocks its UDP port (60000 to 61000)".into())
     })?;
-    tokio::spawn(m.run(input, output, first));
+    crate::rt::spawn(m.run(input, output, first));
     Ok(stream)
 }
 
@@ -254,7 +266,7 @@ impl Fragments {
 
 struct Mosh {
     cipher: Cipher,
-    addr: SocketAddr,
+    addr: Address,
     socket: UdpSocket,
     start: Instant,
     packet: u64,
@@ -281,7 +293,12 @@ enum Event {
     Finished(Vec<u8>),
 }
 
-async fn bind(to: SocketAddr) -> std::io::Result<UdpSocket> {
+#[cfg(target_arch = "wasm32")]
+async fn bind(to: &Address) -> Result<UdpSocket> {
+    UdpSocket::connect(&to.0, to.1).await
+}
+#[cfg(not(target_arch = "wasm32"))]
+async fn bind(to: &Address) -> std::io::Result<UdpSocket> {
     let any: SocketAddr = if to.is_ipv4() { ([0; 4], 0).into() } else { ([0u16; 8], 0).into() };
     let s = UdpSocket::bind(any).await?;
     s.connect(to).await?;
@@ -289,12 +306,12 @@ async fn bind(to: SocketAddr) -> std::io::Result<UdpSocket> {
 }
 
 impl Mosh {
-    async fn new(addr: SocketAddr, key: [u8; 16], size: PtySize) -> Result<Self> {
+    async fn new(addr: Address, key: [u8; 16], size: PtySize) -> Result<Self> {
         let now = Instant::now();
         Ok(Self {
             cipher: Cipher::new(&key.into()),
+            socket: bind(&addr).await?,
             addr,
-            socket: bind(addr).await?,
             start: now,
             packet: 0,
             fragment: 0,
@@ -360,7 +377,7 @@ impl Mosh {
         let silent = self.last_heard.elapsed() > Duration::from_secs(5);
         if (failed || silent) && self.last_rebind.elapsed() > Duration::from_secs(3) {
             self.last_rebind = Instant::now();
-            if let Ok(s) = bind(self.addr).await {
+            if let Ok(s) = bind(&self.addr).await {
                 self.socket = s;
             }
         }
@@ -466,7 +483,7 @@ impl Mosh {
             }
             tokio::select! {
                 e = self.receive() => event = e.unwrap_or(Event::Nothing),
-                _ = tokio::time::sleep_until(at) => self.send(false).await,
+                _ = crate::rt::sleep(at.saturating_duration_since(Instant::now())) => self.send(false).await,
                 m = input.recv() => match m {
                     Some(PtyInput::Data(d)) => {
                         self.unsent.extend(keys(&d));

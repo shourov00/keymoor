@@ -3,13 +3,16 @@ use crate::{NetError, Result, SshConnection};
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+#[cfg(target_arch = "wasm32")]
+use crate::here::{Listener as TcpListener, Socket as TcpStream};
+#[cfg(not(target_arch = "wasm32"))]
+use tokio::net::{TcpListener, TcpStream};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::Arc;
 use std::task::{ready, Context, Poll};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
-use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{watch, Notify};
 use tokio_util::sync::CancellationToken;
 
@@ -33,6 +36,8 @@ pub struct ForwardRule {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+#[derive(serde::Serialize)]
+#[serde(rename_all = "snake_case", tag = "type")]
 pub enum ForwardState {
     Connecting,
     Active { port: u16 },
@@ -42,6 +47,7 @@ pub enum ForwardState {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+#[derive(serde::Serialize)]
 pub struct ForwardStats {
     pub open: u64,
     pub total: u64,
@@ -85,7 +91,7 @@ impl Tunnel {
             stop: stop.clone(),
             check: check.clone(),
         };
-        tokio::spawn(run.run());
+        crate::rt::spawn(run.run());
         Self { state, counters, stop, check }
     }
     pub fn state(&self) -> ForwardState {
@@ -203,10 +209,11 @@ impl Run {
     }
 
     fn accept(&self, conn: SshConnection, mut s: TcpStream, peer: SocketAddr) {
+        #[cfg(not(target_arch = "wasm32"))]
         let _ = s.set_nodelay(true);
         let (counters, stop) = (self.counters.clone(), self.stop.clone());
         let kind = self.rule.kind.clone();
-        tokio::spawn(async move {
+        crate::rt::spawn(async move {
             let work = async {
                 let (host, port, socks) = match kind {
                     ForwardKind::Local { host, port } => (host, port, None),
@@ -280,16 +287,24 @@ impl Drop for CancelRemote {
     fn drop(&mut self) {
         let (conn, bind, port) = (self.conn.clone(), std::mem::take(&mut self.bind), self.port);
         conn.remote_forwards().remove(&bind, port);
-        if let Ok(rt) = tokio::runtime::Handle::try_current() {
-            rt.spawn(async move {
-                let cancel = conn.handle().cancel_tcpip_forward(bind, port);
-                let _ = crate::rt::timeout(Duration::from_secs(5), cancel).await;
-            });
+        #[cfg(not(target_arch = "wasm32"))]
+        if tokio::runtime::Handle::try_current().is_err() {
+            return;
         }
+        crate::rt::spawn(async move {
+            let cancel = conn.handle().cancel_tcpip_forward(bind, port);
+            let _ = crate::rt::timeout(Duration::from_secs(5), cancel).await;
+        });
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 async fn listen(address: &str, port: u16) -> Result<Vec<TcpListener>> {
+    Ok(vec![TcpListener::bind(address, port).await?])
+}
+/// Not empty, and all with the same port.
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn listen(address: &str, port: u16) -> Result<Vec<TcpListener>> {
     let explain = |e: std::io::Error| {
         NetError::Refused(match e.kind() {
             std::io::ErrorKind::AddrInUse => format!("port {port} on this device is already in use"),
@@ -382,7 +397,7 @@ pub(crate) struct RemoteTarget {
 }
 impl RemoteTarget {
     pub fn serve(self: Arc<Self>, ch: impl AsyncRead + AsyncWrite + Unpin + Send + 'static) {
-        tokio::spawn(async move {
+        crate::rt::spawn(async move {
             let work = async {
                 match dial_tcp(&self.host, self.port, Duration::from_secs(15)).await {
                     Ok(s) => pipe(s, ch, &self.counters).await,
@@ -440,7 +455,7 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Counted<'_, S> {
 }
 
 /// Copies both ways until both sides are done. Reading from `tcp` counts as sent.
-async fn pipe(tcp: TcpStream, mut ch: impl AsyncRead + AsyncWrite + Unpin, c: &Counters) {
+async fn pipe(tcp: impl AsyncRead + AsyncWrite + Unpin, mut ch: impl AsyncRead + AsyncWrite + Unpin, c: &Counters) {
     struct Open<'a>(&'a Counters);
     impl Drop for Open<'_> {
         fn drop(&mut self) {

@@ -8,13 +8,18 @@ export const core = new Client();
 
 export const vault = new Store<{ status: VaultStatus; crashed: string | null; ready: boolean }>({ status: core.status, crashed: null, ready: false });
 
-const kinds = ["host", "group", "identity", "key", "snippet", "snippet_folder", "known_host", "workspace", "theme", "session_log"] as const;
+const kinds = ["host", "group", "identity", "key", "snippet", "snippet_folder", "known_host", "port_rule", "cloud_account", "workspace", "theme", "session_log"] as const;
 type Listed = (typeof kinds)[number];
 type Library = { [K in Listed]: Entry<Values[K]>[] } & { recent: { host_id: string; at: number }[]; themes: Theme[] };
 export const library = new Store<Library>({ ...(Object.fromEntries(kinds.map((k) => [k, []])) as never as Library), recent: [], themes: [] });
 export const useItems = <K extends Listed>(kind: K): Entry<Values[K]>[] => useStore(library, (l) => l[kind]) as Entry<Values[K]>[];
+const index = new WeakMap<object, Map<string, unknown>>();
 export function find<K extends Listed>(kind: K, id: string | null | undefined): Entry<Values[K]> | undefined {
-  return id ? (library.value[kind] as Entry<Values[K]>[]).find((e) => e.id === id) : undefined;
+  if (!id) return undefined;
+  const list = library.value[kind] as Entry<Values[K]>[];
+  let byId = index.get(list) as Map<string, Entry<Values[K]>> | undefined;
+  if (!byId) index.set(list, (byId = new Map(list.map((e) => [e.id, e]))));
+  return byId.get(id);
 }
 
 const byLabel = (a: Entry<{ label?: string; name?: string }>, b: typeof a) =>

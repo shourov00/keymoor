@@ -133,6 +133,8 @@ pub fn run(core: &Arc<Core>, op: &str, a: Args) -> JsResult<String> {
             "null".into()
         }
         "log_text" => json(&core.read_log_text(vault, id()?).map_err(core_error)?)?,
+        "import_sources" => json(&core_ffi::import_sources())?,
+        "export_targets" => json(&core_ffi::export_targets())?,
         "keeps_logs" => json(&core.keeps_logs(vault))?,
         "set_keeps_logs" => {
             core.set_keeps_logs(vault, a.flag).map_err(core_error)?;
@@ -149,6 +151,16 @@ pub fn run(core: &Arc<Core>, op: &str, a: Args) -> JsResult<String> {
             let t = a.key_type.ok_or_else(|| failed("no key type given"))?;
             json(&core_ffi::generate_key(t, a.text, a.passphrase).map_err(core_error)?)?
         }
+        "security_key_file" => {
+            #[derive(serde::Deserialize)]
+            struct Made {
+                point: Vec<u8>,
+                handle: Vec<u8>,
+                application: String,
+            }
+            let m: Made = serde_json::from_value(a.value).map_err(failed)?;
+            json(&core_ffi::security_key_file(&m.point, &m.handle, &m.application, a.flag, &a.name).map_err(core_error)?)?
+        }
         "inspect_key" => json(&core_ffi::inspect_key(a.text, a.passphrase).map_err(core_error)?)?,
         "key_needs_passphrase" => json(&core_ffi::key_needs_passphrase(a.text))?,
         "inspect_certificate" => json(&core_ffi::inspect_certificate(a.text, a.passphrase).map_err(core_error)?)?,
@@ -158,10 +170,9 @@ pub fn run(core: &Arc<Core>, op: &str, a: Args) -> JsResult<String> {
         "parse_theme" => json(&core_ffi::parse_theme(a.name, a.text))?,
         "default_rules" => json(&core_ffi::default_highlight_rules())?,
         "set_rules" => json(&core.set_highlight_rules(a.rules))?,
+        "assistant_name" => json(&core_ffi::assistant_name(a.text))?,
         "is_destructive" => json(&core_ffi::is_destructive_command(a.text))?,
 
-        "export_csv" => json(&core.export_csv(vault, a.flag).map_err(core_error)?)?,
-        "export_ssh_config" => json(&core.export_ssh_config(vault).map_err(core_error)?)?,
         _ => return Err(failed(format!("unknown operation {op}"))),
     })
 }

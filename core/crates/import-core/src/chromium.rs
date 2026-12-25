@@ -1,7 +1,7 @@
 //! Reads an Electron app's IndexedDB from its files, so it works while the app runs and holds the lock.
 
 use serde_json::{Map, Value};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Error, ErrorKind, Result};
 use std::path::Path;
 
@@ -16,38 +16,64 @@ pub(crate) struct Databases {
     pub damaged: usize,
 }
 
-pub(crate) fn read(folder: &Path, key_path: &str) -> Result<Databases> {
+/// The files of one database, by name.
+pub type Files = BTreeMap<String, Vec<u8>>;
+
+/// Reads the files that belong to the present state of a database.
+pub fn database_files(folder: &Path) -> Result<Files> {
     // The app may replace files between reading the list of files and the files themselves.
     let mut tries = 0;
     loop {
-        match read_once(folder, key_path) {
+        match files_once(folder) {
             Err(e) if e.kind() == ErrorKind::NotFound && tries < 3 && folder.join("CURRENT").exists() => tries += 1,
             r => return r,
         }
     }
 }
 
-fn read_once(folder: &Path, key_path: &str) -> Result<Databases> {
-    let current = std::fs::read_to_string(folder.join("CURRENT"))?;
-    let manifest = current.trim();
-    if !manifest.starts_with("MANIFEST-") || manifest.contains(['/', '\\']) {
+fn manifest_name(current: &[u8]) -> Result<String> {
+    let name = String::from_utf8_lossy(current).trim().to_owned();
+    if !name.starts_with("MANIFEST-") || name.contains(['/', '\\']) {
         return Err(Error::new(ErrorKind::InvalidData, "not a database"));
     }
-    let live = live_files(&std::fs::read(folder.join(manifest))?);
+    Ok(name)
+}
+fn is_log(name: &str, first: u64) -> bool {
+    name.strip_suffix(".log").and_then(|n| n.parse::<u64>().ok()).is_some_and(|n| n >= first)
+}
+
+fn files_once(folder: &Path) -> Result<Files> {
+    let mut all = Files::new();
+    let current = std::fs::read(folder.join("CURRENT"))?;
+    let name = manifest_name(&current)?;
+    let manifest = std::fs::read(folder.join(&name))?;
+    let live = live_files(&manifest);
+    all.extend([("CURRENT".to_owned(), current), (name, manifest)]);
+    for number in live.tables {
+        let read = |ext| std::fs::read(folder.join(format!("{number:06}.{ext}")));
+        all.insert(format!("{number:06}.ldb"), read("ldb").or_else(|_| read("sst"))?);
+    }
+    for file in std::fs::read_dir(folder)? {
+        let name = file?.file_name().to_string_lossy().into_owned();
+        if is_log(&name, live.first_log) {
+            let log = std::fs::read(folder.join(&name))?;
+            all.insert(name, log);
+        }
+    }
+    Ok(all)
+}
+
+pub(crate) fn read(files: &Files, key_path: &str) -> Result<Databases> {
+    let file = |name: &str| files.get(name).ok_or_else(|| Error::new(ErrorKind::NotFound, format!("{name} is missing")));
+    let live = live_files(file(&manifest_name(file("CURRENT")?)?)?);
     let mut out = Databases::default();
     let mut entries = Entries::default();
     for number in live.tables {
-        let read = |ext| std::fs::read(folder.join(format!("{number:06}.{ext}")));
-        let table = read("ldb").or_else(|_| read("sst"))?;
-        out.damaged += read_table(&table, &mut entries).is_none() as usize;
+        out.damaged += read_table(file(&format!("{number:06}.ldb"))?, &mut entries).is_none() as usize;
     }
-    for file in std::fs::read_dir(folder)? {
-        let path = file?.path();
-        let number = path.file_stem().and_then(|s| s.to_str()?.parse::<u64>().ok());
-        if path.extension().is_some_and(|e| e == "log") && number.is_some_and(|n| n >= live.first_log) {
-            for batch in log_records(&std::fs::read(path)?) {
-                read_batch(&batch, &mut entries);
-            }
+    for (_, log) in files.iter().filter(|(name, _)| is_log(name, live.first_log)) {
+        for batch in log_records(log) {
+            read_batch(&batch, &mut entries);
         }
     }
     collect(entries, key_path, &mut out);

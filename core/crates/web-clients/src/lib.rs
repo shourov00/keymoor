@@ -4,7 +4,6 @@
 mod account;
 mod answer;
 mod assist;
-#[cfg(not(target_arch = "wasm32"))]
 mod cloud;
 mod firestore;
 mod leaks;
@@ -17,7 +16,6 @@ mod share;
 #[cfg(not(target_arch = "wasm32"))]
 pub use account::{AccountInfo, AccountSession, Changed, Invited, Member, MemberRequest, Provider as LoginProvider, PublishedKey, RemoteRecord, RemoteVault, Server, ServerError, SignedIn, WriteResult};
 pub use assist::{assistant_name, is_destructive, AssistContext, AssistError, Assistant, CommandSuggestion};
-#[cfg(not(target_arch = "wasm32"))]
 pub use cloud::{plan_import, CloudClient, CloudError, CloudHost, ExistingHost, HostChange, Provider};
 pub use firestore::{earlier, is_later, unix_seconds, Base, Endpoints, FirebaseAccount, FirebaseError, FirebaseProject, Firestore, StoredRecord, StoredSession, Write};
 pub use answer::is_terminal_answer;

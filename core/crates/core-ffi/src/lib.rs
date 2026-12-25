@@ -5,7 +5,6 @@ mod data;
 mod files;
 mod firebase;
 mod history;
-#[cfg(not(target_arch = "wasm32"))]
 mod hub;
 mod insight;
 mod security;
@@ -16,10 +15,8 @@ mod sharing;
 mod sync;
 mod terminal;
 mod tools;
-#[cfg(not(target_arch = "wasm32"))]
 mod tunnels;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use hub::{hub_build, Door, HttpAnswer, InstallEvents};
 #[cfg(not(target_arch = "wasm32"))]
 pub use account::*;
@@ -36,7 +33,6 @@ pub use sharing::*;
 pub use sync::*;
 pub use terminal::*;
 pub use tools::*;
-#[cfg(not(target_arch = "wasm32"))]
 pub use tunnels::*;
 
 use async_trait::async_trait;
@@ -117,9 +113,7 @@ impl From<web_clients::ServerError> for CoreError {
         }
     }
 }
-#[cfg(not(target_arch = "wasm32"))]
-plain_error!(web_clients::CloudError);
-plain_error!(import_core::ImportError, web_clients::AssistError, vault_crypto::CryptoError, std::io::Error);
+plain_error!(web_clients::CloudError, import_core::ImportError, web_clients::AssistError, vault_crypto::CryptoError, std::io::Error);
 
 pub(crate) fn fail<T>(text: impl Into<String>) -> Result<T> {
     Err(CoreError::Failed(text.into()))

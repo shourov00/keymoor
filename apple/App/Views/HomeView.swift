@@ -91,7 +91,7 @@ struct HostsView: View {
         @Bindable var app = app
         Section {
             Button("New Group…", systemImage: "folder.badge.plus") { newGroup() }
-            Button("Import…", systemImage: "square.and.arrow.down") { imports = true }
+            Button("Import or Export…", systemImage: "square.and.arrow.down") { imports = true }
             Button("Cloud Accounts…", systemImage: "cloud") { clouds = true }
             Toggle("Show Hosts in This Network", systemImage: "bonjour", isOn: $looksNearby)
         }

@@ -89,6 +89,12 @@ final class Bridge {
         app.runOnUiThread(() -> app.look(light));
     }
 
+    /** What the user chose in the system's settings, 1 being normal. */
+    @JavascriptInterface
+    public float textSize() {
+        return app.getResources().getConfiguration().fontScale;
+    }
+
     /** While something is open, Android leaves the app alone in the background. */
     @JavascriptInterface
     public void open(int connections) {

@@ -13,10 +13,47 @@ crate-type = ["cdylib"]
 [workspace]
 
 [dependencies]
-hub = { path = "../../core/crates/hub", default-features = false, features = ["plain-sqlite"] }
+hub = { path = "../../core/crates/hub", default-features = false, features = ["plain-sqlite", "here"] }
 jni = "0.21"
 
 [profile.release]
-lto = "thin"
-codegen-units = 4
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
 strip = true
+
+# The same as in core/Cargo.toml: what encrypts, moves or draws stays fast.
+[profile.release.package.aes]
+opt-level = 3
+[profile.release.package.aes-gcm]
+opt-level = 3
+[profile.release.package.argon2]
+opt-level = 3
+[profile.release.package.blake2]
+opt-level = 3
+[profile.release.package.chacha20]
+opt-level = 3
+[profile.release.package.curve25519-dalek]
+opt-level = 3
+[profile.release.package.ctr]
+opt-level = 3
+[profile.release.package.ghash]
+opt-level = 3
+[profile.release.package.poly1305]
+opt-level = 3
+[profile.release.package.polyval]
+opt-level = 3
+[profile.release.package.russh]
+opt-level = 3
+[profile.release.package.ring]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
+[profile.release.package.tokio]
+opt-level = 3
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
+[profile.release.package.net-ssh]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3

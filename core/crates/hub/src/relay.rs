@@ -21,11 +21,18 @@ struct To {
 }
 
 pub async fn connect(user: Result<User, crate::Error>, State(hub): State<Arc<Hub>>, ws: WebSocketUpgrade) -> Response {
+    open(user, hub, ws, serve)
+}
+/// Runs `work` until the browser that asked is signed out.
+pub fn open<F>(user: Result<User, crate::Error>, hub: Arc<Hub>, ws: WebSocketUpgrade, work: impl FnOnce(Arc<Hub>, WebSocket) -> F + Send + 'static) -> Response
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
     match user {
         Ok(user) => {
             let ended = hub.ended.subscribe();
             ws.max_message_size(1 << 20).on_upgrade(move |s| async move {
-                tokio::select! { _ = serve(hub, s) => {}, _ = signed_out(ended, user.session) => {} }
+                tokio::select! { _ = work(hub, s) => {}, _ = signed_out(ended, user.session) => {} }
             })
         }
         // Pages cannot see why a WebSocket was refused, only how it was closed.

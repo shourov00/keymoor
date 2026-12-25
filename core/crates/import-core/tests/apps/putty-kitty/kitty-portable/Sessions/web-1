@@ -1,0 +1,7 @@
+HostName\web1.example.com\
+Protocol\ssh\
+PortNumber\2222\
+UserName\deploy\
+Folder\Production\
+Autocommand\uptime\
+Comment\web%20server\

@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Star, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { attempt, confirm, core, count, find, library, openDialog, report, title, toast, useItems } from "../app/core";
+import { here, lookHere } from "../app/here";
 import { connect } from "../app/sessions";
 import { Store, useStore } from "../app/store";
-import type { Group, Host, Settings } from "../core/types";
+import type { Group, Host, SerialSettings, Settings } from "../core/types";
 import { Button, IconButton, Input, Select, TextArea, type Choice } from "../ui";
 import { colors, HostPicker, More } from "./parts";
 import { newKey } from "./Keys";
@@ -42,6 +43,25 @@ function Section({ name, children, open, summary }: { name: string; children: Re
   );
 }
 
+const wired: SerialSettings = { baud_rate: 9600, data_bits: 8, stop_bits: 1, parity: "none", flow_control: "none" };
+function Serial({ d, set }: { d: Draft; set: (c: Draft) => void }) {
+  const ports = useStore(here, (h) => h.now?.serial) ?? [];
+  useEffect(() => void lookHere(), []);
+  const s = d.serial ?? wired;
+  const all = [...new Set([...ports, ...(d.serial_device ? [d.serial_device] : [])])].sort();
+  const number = (label: string, k: "baud_rate" | "data_bits" | "stop_bits", from: number[]) => (
+    <Select label={label} value={String(s[k])} onChange={(v) => set({ serial: { ...s, [k]: Number(v) } })} options={from.map((n): Choice => [String(n), String(n)])} />
+  );
+  return (
+    <>
+      <Select label="Port" hint={all.length ? undefined : "Connect the cable or adapter first."} value={d.serial_device ?? ""} onChange={(v) => set({ serial_device: v || null, serial: s })} options={[["", all.length ? "Choose" : "No serial port found"], ...all.map((p): Choice => [p, p])]} />
+      <div className="half">{number("Speed", "baud_rate", [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600])}{number("Data bits", "data_bits", [5, 6, 7, 8])}</div>
+      <div className="half">{number("Stop bits", "stop_bits", [1, 2])}<Select label="Parity" value={s.parity} onChange={(v) => set({ serial: { ...s, parity: v as SerialSettings["parity"] } })} options={[["none", "None"], ["even", "Even"], ["odd", "Odd"]]} /></div>
+      <Select label="Flow control" value={s.flow_control} onChange={(v) => set({ serial: { ...s, flow_control: v as SerialSettings["flow_control"] } })} options={[["none", "None"], ["hardware", "Hardware"], ["software", "Software"]]} />
+    </>
+  );
+}
+
 export function Editor() {
   const now = useStore(editing, (e) => e.now)!;
   const { kind, id, draft: d } = now;
@@ -75,13 +95,16 @@ export function Editor() {
     <Input label={label} value={shown(k)} onChange={(v) => /^\d{0,5}$/.test(v) && Number(v) < 65536 && number(k, v)} inputMode="numeric" placeholder={from(k, fallback)} mono />
   );
   const protocol = d.protocol ?? inherited.protocol ?? "ssh";
-  const problem = isHost ? (d.address?.trim() ? null : "An address is needed") : d.label?.trim() ? null : "A name is needed";
+  const inApp = useStore(here, (h) => h.now);
+  const serial = isHost && protocol === "serial";
+  const protocols: Choice[] = [["ssh", "SSH"], ["mosh", inApp ? "Mosh" : "Mosh (not in browsers)"], ["telnet", "Telnet (not encrypted)"], ...(isHost && (inApp?.shell || d.protocol === "serial") ? [["serial", inApp?.shell ? "Serial port" : "Serial port (not here)"] as Choice] : [])];
+  const problem = isHost ? (serial ? (d.serial_device ? null : "A serial port is needed") : d.address?.trim() ? null : "An address is needed") : d.label?.trim() ? null : "A name is needed";
 
   const save = async (then?: (id: string) => void) => {
     if (problem) return toast(problem + ".", { kind: "bad" });
     setBusy(true);
     try {
-      const value = { ...d, label: d.label?.trim() ?? "", ...(isHost ? { address: d.address!.trim() } : {}) };
+      const value = { ...d, label: d.label?.trim() ?? "", ...(isHost ? { address: d.address?.trim() ?? "" } : {}) };
       let saved = id;
       if (id) {
         const changed = Object.fromEntries(Object.entries(value).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(now.original[k as keyof Draft])));
@@ -118,7 +141,8 @@ export function Editor() {
         <IconButton label="Close" icon={X} onClick={() => void leaveEditor()} />
       </div>
       <form className="inspector-body" id="editor" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {isHost && <div className="pair"><Input label="Address" value={d.address ?? ""} onChange={(address) => set({ address })} placeholder="server.example.com" mono autoFocus={!id} />{port("port", "Port", "22")}</div>}
+        {serial && <Serial d={d} set={set} />}
+        {isHost && !serial && <div className="pair"><Input label="Address" value={d.address ?? ""} onChange={(address) => set({ address })} placeholder="server.example.com" mono autoFocus={!id} />{port("port", "Port", "22")}</div>}
         <Input label="Name" value={d.label ?? ""} onChange={(label) => set({ label })} placeholder={isHost ? d.address || "Shown instead of the address" : "Production"} autoFocus={!isHost && !id} />
         {places.length > 0 && <Select label={isHost ? "Group" : "Inside"} value={parent ?? ""} onChange={(v) => set(isHost ? { group_id: v || null } : { parent_id: v || null })} options={[["", "None"], ...places]} />}
 
@@ -151,8 +175,9 @@ export function Editor() {
         </div>
 
         <Section name="Way to the server" summary={jumps.length ? `through ${count(jumps.length, "host")}` : d.proxy_host ? "through a proxy" : ""}>
-          <Select label="Protocol" value={d.protocol ?? ""} onChange={(v) => text("protocol", v)} options={[["", `Default (${(inherited.protocol ?? "ssh").toUpperCase()})`], ["ssh", "SSH"], ["mosh", "Mosh (not in browsers)"], ["telnet", "Telnet (not encrypted)"]]} />
-          {protocol === "telnet" && <><p className="note warn small">Telnet sends everything as plain text, passwords too. The hub could read it.</p>{port("telnet_port", "Telnet port", "23")}</>}
+          <Select label="Protocol" value={d.protocol ?? ""} onChange={(v) => text("protocol", v)} options={[["", `Default (${(inherited.protocol ?? "ssh").toUpperCase()})`], ...protocols]} />
+          {protocol === "mosh" && <><p className="small faint">Keeps the terminal alive over bad networks and while you move. The server needs mosh-server.</p><Input label="mosh-server command" value={shown("mosh_command")} onChange={(v) => text("mosh_command", v)} placeholder={from("mosh_command", "mosh-server")} mono /><Input label="UDP ports" value={shown("mosh_ports")} onChange={(v) => text("mosh_ports", v)} placeholder={from("mosh_ports", "60000:61000")} mono /></>}
+          {protocol === "telnet" && <><p className="note warn small">Telnet sends everything as plain text, passwords too.{inApp ? "" : " The hub could read it."}</p>{port("telnet_port", "Telnet port", "23")}</>}
           <div className="field">
             <span className="label">Through other hosts, in this order</span>
             {!jumps.length && inherited.jump_host_ids?.length ? <span className="small faint">From the group: {inherited.jump_host_ids.map((j) => title(find("host", j)?.value ?? ({ address: "?" } as Host))).join(", ")}</span> : null}

@@ -16,12 +16,12 @@
   --size-sidebar: 224px;
   --size-rail: 60px;
   --size-inspector: 408px;
-  --type-tiny: 11px;
-  --type-small: 12px;
-  --type-body: 13px;
-  --type-large: 15px;
-  --type-title: 20px;
-  --type-display: 28px;
+  --type-tiny: 0.75rem;
+  --type-small: 0.8125rem;
+  --type-body: 0.875rem;
+  --type-large: 1rem;
+  --type-title: 1.3125rem;
+  --type-display: 1.75rem;
   --motion-fast: 120ms;
   --motion-normal: 200ms;
   --window: #141519;

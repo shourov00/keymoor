@@ -145,7 +145,6 @@ struct Inner {
     handle: Handle<Client>,
     software: Arc<Mutex<String>>,
     closed: watch::Receiver<Option<String>>,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     remote_forwards: Arc<RemoteForwards>,
     has_agent: bool,
     username: String,
@@ -447,7 +446,6 @@ impl SshConnection {
     pub(crate) fn handle(&self) -> &Handle<Client> {
         &self.inner.handle
     }
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn remote_forwards(&self) -> &Arc<RemoteForwards> {
         &self.inner.remote_forwards
     }

@@ -116,7 +116,19 @@ impl Platform for Changes {
     async fn sign_with_enclave(&self, _: String, _: String, _: Vec<u8>) -> Result<Vec<u8>, PlatformError> {
         Err(PlatformError::Failed { message: "this key belongs to another device".into() })
     }
-    async fn sign_with_security_key(&self, _: SecurityKeyRequest) -> Result<SecurityKeySignature, PlatformError> {
-        Err(PlatformError::Failed { message: "browsers do not let web pages use security keys for SSH".into() })
+    async fn sign_with_security_key(&self, r: SecurityKeyRequest) -> Result<SecurityKeySignature, PlatformError> {
+        let request = json!({ "application": r.application, "key_handle": r.key_handle, "data": r.data, "require_pin": r.require_pin });
+        let answer = self.0.ask(json!({ "ask": "security_key", "request": request })).await.ok_or(PlatformError::Cancelled)?;
+        if let Some(why) = answer["error"].as_str() {
+            return Err(PlatformError::Failed { message: why.into() });
+        }
+        #[derive(serde::Deserialize)]
+        struct Signed {
+            signature: Vec<u8>,
+            flags: u8,
+            counter: u32,
+        }
+        let s: Signed = serde_json::from_value(answer).map_err(|e| PlatformError::Failed { message: e.to_string() })?;
+        Ok(SecurityKeySignature { signature: s.signature, flags: s.flags, counter: s.counter })
     }
 }

@@ -9,7 +9,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 
 const look = EditorView.theme({
-  "&": { height: "100%", fontSize: "13px", backgroundColor: "var(--field)", color: "var(--text)" },
+  "&": { height: "100%", fontSize: "var(--type-small)", backgroundColor: "var(--field)", color: "var(--text)" },
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.55" },
   ".cm-content": { caretColor: "var(--accent)" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },

@@ -33,8 +33,9 @@ tokio = { version = "1", features = ["io-util", "sync", "macros", "rt"] }
 gloo-timers = { version = "0.4", features = ["futures"] }
 send_wrapper = { version = "0.6", features = ["futures"] }
 wasm-bindgen-futures = "0.4"
+serde_json.workspace = true
 
-[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "linux", windows))'.dependencies]
 portable-pty = "0.9"
 serialport = { version = "4", default-features = false }
 anyhow.workspace = true

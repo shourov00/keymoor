@@ -1,6 +1,6 @@
 import type { ToPage, ToWorker, TransferRequest } from "./protocol";
 import type {
-  Conflict, Entry, FileEntry, Fix, ImportSummary, Inventory, Kind, LoginReport, LogLine, LogPlaces, LogSource, PowerAction, Question, Sample, ServerFacts, SecurityLook, SessionState, ShellEvent, Suggestion, TerminalOptions, TransferReport, Values, VaultStatus, WebReport,
+  Conflict, Entry, FileEntry, Fix, ForwardState, HubAccess, HubOnServer, ImportSummary, Inventory, Kind, LoginReport, LogLine, LogPlaces, LogSource, PowerAction, Question, Sample, ServerFacts, SecurityLook, SessionState, ShellEvent, Suggestion, TerminalOptions, TransferReport, TunnelStats, Values, VaultStatus, WebReport,
 } from "./types";
 
 export class CoreError extends Error {
@@ -167,8 +167,9 @@ export class Client {
     return this.data("delete", { id, vault, flag: withContents });
   }
 
-  async openTerminal(options: TerminalOptions, handlers: Partial<TerminalHandlers>, asker?: Asker): Promise<TerminalLink> {
-    const id = await this.call<number>("openTerminal", options);
+  /** Without a host it is a shell of this computer. */
+  async openTerminal({ host_id, ...options }: Omit<TerminalOptions, "host_id"> & { host_id: string | null }, handlers: Partial<TerminalHandlers>, asker?: Asker): Promise<TerminalLink> {
+    const id = await (host_id ? this.call<number>("openTerminal", { host_id, ...options }) : this.call<number>("openLocal", options));
     this.terminals.set(id, handlers);
     if (asker) this.askers.set(id, asker);
     const early = this.early.get(id) ?? [];
@@ -228,6 +229,26 @@ export class Client {
     return this.task((id) => (started?.(id), this.call("transfer", id, r)), asker, progress);
   }
 
+  async startTunnel(rule: string, state: (s: ForwardState) => void, asker?: Asker): Promise<TunnelLink> {
+    const id = await this.call<number>("task");
+    if (asker) this.askers.set(id, asker);
+    this.listen(id, { tunnel: state });
+    try {
+      await this.call("startTunnel", id, rule);
+    } catch (e) {
+      this.ignore(id);
+      void this.call("endTask", id);
+      throw e;
+    }
+    return new TunnelLink(this, id);
+  }
+  /** A way to a port that only the server itself reaches. */
+  async openDoor(host: string, port: number, asker?: Asker): Promise<Door> {
+    const id = await this.call<number>("openDoor", host, port);
+    if (asker) this.askers.set(id, asker);
+    return new Door(this, id);
+  }
+
   async inspect(host: string, on: InspectorHandlers, asker?: Asker): Promise<InspectorLink> {
     const id = await this.call<number>("inspect", host);
     if (asker) this.askers.set(id, asker);
@@ -247,8 +268,8 @@ export class Client {
     this.forget(id);
   }
 
-  importSsh(files: Map<string, Uint8Array>, vault = "personal"): Promise<ImportSummary> {
-    return this.call("importSsh", vault, files);
+  importPreview(files: Map<string, Uint8Array>, password?: string, vault = "personal"): Promise<ImportSummary> {
+    return this.call("importPreview", vault, files, password);
   }
 }
 
@@ -300,7 +321,30 @@ export class TerminalLink {
   }
 }
 
+export class TunnelLink {
+  constructor(private c: Client, readonly id: number) {}
+  async stats(): Promise<[TunnelStats, string | null] | null> {
+    return this.c.call("tunnelStats", this.id);
+  }
+  stop() {
+    this.c.ignore(this.id);
+    return this.c.call("stopTunnel", this.id);
+  }
+}
+export class Door {
+  constructor(private c: Client, readonly id: number) {}
+  ask(method: string, path: string, headers: Record<string, string> = {}, body = new Uint8Array()): Promise<{ status: number; headers: Record<string, string>; body: Uint8Array<ArrayBuffer> }> {
+    return this.c.call("askDoor", this.id, { method, path, headers }, body);
+  }
+  close() {
+    this.c.ignore(this.id);
+    return this.c.call("closeDoor", this.id);
+  }
+}
+
 export interface InspectorHandlers {
+  /** Bytes of the monitor's program on their way to the server, and how many there are. */
+  sent?(s: [number, number]): void;
   facts?(f: ServerFacts): void;
   sample?(s: Sample): void;
   ended?(problem: string | null): void;
@@ -332,6 +376,10 @@ export class InspectorLink {
   unblock = (address: string) => this.do("unblock", { address });
   /** Puts the Wazuh agent on the server and points it at `manager`; one that is there is only pointed anew. */
   wazuhInstall = (manager: string, name: string, password: string, version: string) => this.do("wazuh_install", { manager, name, password, version });
+  hub = () => this.do<HubOnServer>("hub");
+  hubInstall = (program: Uint8Array) => this.c.call<HubAccess>("installHub", this.id, program);
+  hubAccess = () => this.do<HubAccess>("hub_access");
+  hubRemove = () => this.do("hub_remove");
   wazuhRemove = () => this.do("wazuh_remove");
   async follow(source: LogSource, lines: number, on: { lines(l: LogLine[]): void; notice(text: string): void; ended(problem: string | null): void }): Promise<() => void> {
     const log = await this.c.call<number>("followLog", this.id, source, lines);

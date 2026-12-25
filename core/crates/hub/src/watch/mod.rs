@@ -738,4 +738,6 @@ pub fn routes() -> Router<Arc<Hub>> {
         .route("/agent/{token}/security", post(guard::told))
         .route("/status", get(status::settings).put(status::set))
 }
+#[cfg(feature = "here")]
+pub use check::client;
 pub use status::page as status_page;

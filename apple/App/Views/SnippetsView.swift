@@ -265,7 +265,8 @@ struct KnownHostsView: View {
         .fileImporter(isPresented: $picks, allowedContentTypes: [.item]) { r in
             guard case .success(let u) = r else { return }
             app.attempt {
-                let p = try app.core.previewImport(vaultId: personal, format: .knownHosts, file: u.contents())
+                let p = try app.core.previewImport(vaultId: personal, files: [u.lastPathComponent: u.contents()], password: nil)
+                guard p.summary().apps == ["known hosts"] else { return app.report("This is no file with known hosts.") }
                 try app.core.finishImport(vaultId: personal, preview: p)
                 app.library.refresh([.knownHost])
                 app.report("\(p.summary().knownHosts) servers added")

@@ -49,6 +49,34 @@ pub(crate) fn pty_pair() -> (PtyStream, PtyEnds) {
     (PtyStream { input, output }, (irx, otx))
 }
 
+/// A shell on this device.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct LocalOptions {
+    /// The user's own shell when empty.
+    pub program: Option<String>,
+    pub args: Vec<String>,
+    /// What `/bin/sh` runs to start the user's shell, where there is one.
+    pub start: Option<String>,
+    pub directory: Option<String>,
+    pub env: Vec<(String, String)>,
+    pub size: PtySize,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct SerialOptions {
+    pub device: String,
+    pub baud: u32,
+    /// 5 to 8.
+    pub data_bits: u8,
+    /// `none`, `even` or `odd`.
+    pub parity: String,
+    /// 1 or 2.
+    pub stop_bits: u8,
+    /// `none`, `software` or `hardware`.
+    pub flow_control: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct ShellOptions {
     pub term: String,

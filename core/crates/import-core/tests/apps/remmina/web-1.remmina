@@ -1,0 +1,11 @@
+[remmina]
+name=web-1
+group=Production/Web
+protocol=SSH
+server=web1.example.com:2222
+username=deploy
+password=R5P4Kg9xx/R7W2K1Uhhzbg==
+ssh_auth=0
+ssh_privatekey=
+run_line=uptime
+ssh_tunnel_enabled=0

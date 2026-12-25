@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VanDyke version="3.0">
+  <key name="Sessions">
+    <key name="Production">
+      <key name="web-1">
+        <dword name="Is Session">1</dword>
+        <string name="Protocol Name">SSH2</string>
+        <string name="Hostname">web1.example.com</string>
+        <string name="Username">deploy</string>
+        <dword name="[SSH2] Port">2222</dword>
+      </key>
+    </key>
+  </key>
+</VanDyke>

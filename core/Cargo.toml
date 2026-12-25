@@ -22,6 +22,7 @@ core-ffi = { path = "crates/core-ffi" }
 core-web = { path = "crates/core-web" }
 server = { path = "crates/server" }
 hub = { path = "crates/hub" }
+usb-keys = { path = "crates/usb-keys" }
 
 anyhow = "1"
 thiserror = "2"
@@ -62,8 +63,9 @@ uniffi = "=0.33.0"
 proptest = "1"
 tempfile = "3"
 
+# Small, except where bytes are encrypted, moved or drawn.
 [profile.release]
-opt-level = 3
+opt-level = "s"
 lto = "thin"
 codegen-units = 1
 panic = "unwind"
@@ -79,39 +81,60 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 
-# For the browser: small, except where bytes are encrypted. A panic there cannot be caught anyway.
+# For the browser. A panic there cannot be caught anyway.
 [profile.web]
 inherits = "release"
-opt-level = "s"
 lto = "fat"
 panic = "abort"
 strip = false
 debug = false
-[profile.web.package.aes]
+[profile.release.package.aes]
 opt-level = 3
-[profile.web.package.aes-gcm]
+[profile.release.package.aes-gcm]
 opt-level = 3
-[profile.web.package.argon2]
+[profile.release.package.argon2]
 opt-level = 3
-[profile.web.package.blake2]
+[profile.release.package.blake2]
 opt-level = 3
-[profile.web.package.chacha20]
+[profile.release.package.chacha20]
 opt-level = 3
-[profile.web.package.curve25519-dalek]
+[profile.release.package.curve25519-dalek]
 opt-level = 3
-[profile.web.package.ctr]
+[profile.release.package.ctr]
 opt-level = 3
-[profile.web.package.ghash]
+[profile.release.package.ghash]
 opt-level = 3
-[profile.web.package.poly1305]
+[profile.release.package.poly1305]
 opt-level = 3
-[profile.web.package.polyval]
+[profile.release.package.polyval]
 opt-level = 3
-[profile.web.package.russh]
+[profile.release.package.russh]
 opt-level = 3
-[profile.web.package.ring]
+[profile.release.package.ring]
 opt-level = 3
-[profile.web.package.sha2]
+[profile.release.package.sha2]
 opt-level = 3
-[profile.web.package.tokio]
+[profile.release.package.tokio]
 opt-level = 3
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
+[profile.release.package.net-ssh]
+opt-level = 3
+[profile.release.package.term-core]
+opt-level = 3
+[profile.release.package.vt100]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+# In the page these matter less than its size: SQLite holds a small list there, and xterm.js draws the terminal.
+[profile.web.package.libsqlite3-sys]
+opt-level = "s"
+[profile.web.package.net-ssh]
+opt-level = "s"
+[profile.web.package.term-core]
+opt-level = "s"
+[profile.web.package.vt100]
+opt-level = "s"
+[profile.web.package.miniz_oxide]
+opt-level = "s"

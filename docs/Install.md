@@ -86,6 +86,8 @@ cd Kodescape-Shell-0.9.0-linux-x86_64 && sh install.sh
 
 It goes into `~/.local` and tells you if WebKitGTK is missing. On Arch the package is `webkit2gtk-4.1`.
 
+**Without a password for the vault**, or to stay unlocked for a while, the app needs the keyring of your desktop. GNOME, KDE and most others have one. Without any, install `gnome-keyring`, or type the vault's password at every start.
+
 **Updating:** install the newer file the same way. Your vault stays.
 
 **Removing:** `sudo apt remove kodescape-shell`, `sudo dnf remove kodescape-shell`, or `sh install.sh --remove`. Your vault stays in `~/.local/share/kodescape-shell`; delete that folder if you do not need it any more.

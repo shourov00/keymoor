@@ -1,10 +1,8 @@
 use crate::connect::{channel_refused, proxy, ConnectionPrompts, Target};
 use crate::{fail, now, run, Core, Result, PERSONAL};
 use async_trait::async_trait;
-#[cfg(not(target_arch = "wasm32"))]
-use net_ssh::{open_mosh, MoshOptions};
 use net_ssh::{
-    open_telnet, persistent_command, NetError, Opener, PtySize, PtyStream, SessionEvents, SessionState,
+    open_mosh, open_telnet, MoshOptions, persistent_command, NetError, Opener, PtySize, PtyStream, SessionEvents, SessionState,
     SftpClient, ShellOptions, SshConnection, StepKind, TelnetOptions, TerminalSession, WeakConnection,
 };
 use parking_lot::Mutex;
@@ -105,9 +103,7 @@ impl HostOpener {
         let term = s.term_type.clone().filter(|t| !t.is_empty()).unwrap_or("xterm-256color".into());
         let protocol = s.protocol.unwrap_or_default();
         match protocol {
-            Protocol::Ssh => {}
-            #[cfg(not(target_arch = "wasm32"))]
-            Protocol::Mosh => {}
+            Protocol::Ssh | Protocol::Mosh => {}
             Protocol::Telnet => {
                 let address = t.host.address.trim().to_owned();
                 let port = s.telnet_port.unwrap_or(23);
@@ -117,7 +113,7 @@ impl HostOpener {
                 let _ = self.core.store.note_connection(&t.vault_id, &t.id, now());
                 return Ok(stream);
             }
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows, target_arch = "wasm32"))]
             Protocol::Serial => {
                 let Some(device) = t.host.serial_device.clone() else { return fail("no serial port is chosen for this host") };
                 let o = t.host.serial.clone().unwrap_or_default();
@@ -130,10 +126,13 @@ impl HostOpener {
                     parity: or(&o.parity, "none"),
                     flow_control: or(&o.flow_control, "none"),
                 };
+                #[cfg(target_arch = "wasm32")]
+                return Ok(net_ssh::here::open_serial(&options).await?);
+                #[cfg(not(target_arch = "wasm32"))]
                 return Ok(net_ssh::open_serial(&options)?);
             }
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            Protocol::Local => return local_shell(None, self.options.directory.clone(), size),
+            #[cfg(any(target_os = "macos", target_os = "linux", windows, target_arch = "wasm32"))]
+            Protocol::Local => return local_shell(None, self.options.directory.clone(), size).await,
             #[allow(unreachable_patterns)]
             _ => return fail("this kind of connection is not available on this device"),
         }
@@ -153,7 +152,6 @@ impl HostOpener {
             _ => None,
         };
         let startup = self.startup(&t);
-        #[cfg(not(target_arch = "wasm32"))]
         if protocol == Protocol::Mosh {
             if s.jump_host_ids.as_ref().is_some_and(|j| !j.is_empty()) || proxy(s).is_some() {
                 return fail("Mosh cannot run through jump hosts or proxies. Use SSH for this host");
@@ -197,26 +195,26 @@ impl Opener for HostOpener {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn local_shell(program: Option<String>, directory: Option<String>, size: PtySize) -> Result<PtyStream> {
+#[cfg(any(target_os = "macos", target_os = "linux", windows, target_arch = "wasm32"))]
+async fn local_shell(program: Option<String>, directory: Option<String>, size: PtySize) -> Result<PtyStream> {
     // The same shell setup as on servers, so completion and marks work here too.
-    let (program, args) = match program.filter(|p| !p.trim().is_empty()) {
-        Some(p) => (p, vec!["-l".into()]),
-        None => ("/bin/sh".into(), vec!["-c".into(), term_core::integrated_shell()]),
-    };
-    let options = net_ssh::LocalOptions { program: Some(program), args, directory: directory.map(Into::into), env: vec![], size };
+    let program = program.filter(|p| !p.trim().is_empty());
+    let args = if program.is_some() && !cfg!(windows) { vec!["-l".into()] } else { vec![] };
+    let options = net_ssh::LocalOptions { program, args, start: Some(term_core::integrated_shell()), directory, env: vec![], size };
+    #[cfg(target_arch = "wasm32")]
+    return Ok(net_ssh::here::open_local(&options).await?);
+    #[cfg(not(target_arch = "wasm32"))]
     Ok(net_ssh::open_local(&options)?)
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 struct LocalOpener(LocalShellOptions);
 #[async_trait]
 impl Opener for LocalOpener {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows, target_arch = "wasm32"))]
     async fn open(&self, size: PtySize, _: u32) -> net_ssh::Result<PtyStream> {
-        Ok(local_shell(self.0.program.clone(), self.0.directory.clone(), size)?)
+        Ok(local_shell(self.0.program.clone(), self.0.directory.clone(), size).await?)
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows, target_arch = "wasm32")))]
     async fn open(&self, _: PtySize, _: u32) -> net_ssh::Result<PtyStream> {
         Err(NetError::Other("there is no shell on this device".into()))
     }
@@ -453,7 +451,7 @@ impl Core {
         Ok(Terminal::start(self, Some(t), Arc::new(opener), connection, size, records, events))
     }
 
-    /// A shell on this Mac. Not possible inside the App Store sandbox.
+    /// A shell on this device. Not possible inside the App Store sandbox.
     pub fn open_local_terminal(self: Arc<Self>, options: LocalShellOptions, events: Arc<dyn TerminalEvents>) -> Arc<Terminal> {
         let size = options.size;
         Terminal::start(self, None, Arc::new(LocalOpener(options)), Default::default(), size, true, events)

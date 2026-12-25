@@ -1,12 +1,17 @@
 import { Copy, Download, Ellipsis, FileKey, KeyRound, Pencil, Plus, Send, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { useState } from "react";
 import { attempt, closeDialog, confirm, copy, core, count, find, library, openDialog, openMenu, pick, report, save, title, toast, useItems } from "../app/core";
+import { here } from "../app/here";
+import { useStore } from "../app/store";
+import { makeUsbKey } from "../app/usb";
 import { Fingerprint } from "../app/Ask";
 import type { Entry, Identity, KeyInfo, SshKey } from "../core/types";
-import { Button, Dialog, Empty, IconButton, Input, menuAt, SearchField, Segments, Select, TextArea } from "../ui";
+import { Button, Dialog, Empty, IconButton, Input, menuAt, SearchField, Segments, Select, Switch, TextArea } from "../ui";
 import { Header, HostPicker } from "./parts";
 
 const types: [string, string][] = [["ed25519", "Ed25519 (recommended)"], ["ecdsa_p256", "ECDSA P-256"], ["ecdsa_p384", "ECDSA P-384"], ["ecdsa_p521", "ECDSA P-521"], ["rsa4096", "RSA 4096, for old servers"], ["rsa3072", "RSA 3072"], ["ml_dsa44_ed25519", "ML-DSA + Ed25519, post-quantum, for very new servers"]];
+
+const onUsb: [string, string][] = [["usb_ed25519", "Security key on USB, Ed25519"], ["usb_ecdsa", "Security key on USB, ECDSA, for older ones"]];
 
 export function newKey(then?: (id: string) => void) {
   openDialog(<NewKey then={then} />);
@@ -20,12 +25,19 @@ function NewKey({ then }: { then?: (id: string) => void }) {
   const [certificate, setCertificate] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState(false);
+  const now = useStore(here, (h) => h.now);
+  const usb = mode === "make" && type.startsWith("usb");
   const go = async () => {
     setBusy(true);
     setError("");
     try {
       let value: Partial<SshKey>;
-      if (mode === "make") {
+      if (usb) {
+        const k = await makeUsbKey(type === "usb_ed25519", name.trim(), pin);
+        if (!k) return setBusy(false);
+        value = { label: name.trim() || "Security key", ...k };
+      } else if (mode === "make") {
         const key_type = type.startsWith("rsa") ? { rsa: { bits: Number(type.slice(3)) } } : type;
         const k = await core.data<KeyInfo>("generate_key", { key_type, text: name || "key", passphrase: phrase || null });
         value = { label: name.trim() || types.find((t) => t[0] === type)![1].replace(/ \(.*|,.*/, ""), algorithm: k.algorithm, public_key: k.public_key, private_key: k.private_key, passphrase: phrase || null };
@@ -48,13 +60,17 @@ function NewKey({ then }: { then?: (id: string) => void }) {
     <Dialog title="New key" onClose={closeDialog} onSubmit={go} foot={<><Button onClick={closeDialog}>Cancel</Button><Button type="submit" kind="primary" disabled={busy || (mode === "import" && !text.trim())}>{mode === "make" ? "Create" : "Import"}</Button></>}>
       <Segments label="How" value={mode} onChange={setMode} options={[{ value: "make", label: "Create" }, { value: "import", label: "Import" }]} />
       <Input label="Name" value={name} onChange={setName} placeholder="Laptop key" autoFocus />
-      {mode === "make" ? <Select label="Kind" value={type} onChange={setType} options={types} /> : (
+      {mode === "make" ? <Select label="Kind" value={type} onChange={setType} options={now?.usb ? [...types, ...onUsb] : types} /> : (
         <>
           <TextArea label="Private key" mono rows={5} value={text} onChange={(t) => { setText(t); setError(""); }} error={error} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" hint="OpenSSH, PEM or PuTTY (.ppk)" />
           <div><Button tight icon={FileKey} onClick={async () => { const [f] = await pick(); if (f) { setText(await f.text()); if (!name) setName(f.name); } }}>From a file</Button></div>
         </>
       )}
-      <Input label={mode === "make" ? "Passphrase, optional" : "Its passphrase, if it has one"} value={phrase} onChange={setPhrase} secret error={mode === "make" ? error : null} hint={mode === "make" ? "The vault is encrypted already. A passphrase protects the key if you export it." : undefined} />
+      {usb ? <>
+        <Switch label="Ask for the PIN of the security key at every login" value={pin} onChange={setPin} />
+        <p className="small soft">The key never leaves the security key; you touch it to log in. The server needs OpenSSH 8.2 or newer.</p>
+        {error && <p className="small bad" role="alert">{error}</p>}
+      </> : <Input label={mode === "make" ? "Passphrase, optional" : "Its passphrase, if it has one"} value={phrase} onChange={setPhrase} secret error={mode === "make" ? error : null} hint={mode === "make" ? "The vault is encrypted already. A passphrase protects the key if you export it." : undefined} />}
       {mode === "import" && <TextArea label="Certificate, optional" mono rows={2} value={certificate} onChange={setCertificate} placeholder="ssh-ed25519-cert-v01@openssh.com …" />}
     </Dialog>
   );

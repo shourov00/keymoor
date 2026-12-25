@@ -1,5 +1,6 @@
 import { Eye, EyeOff, Search, X, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { createPortal } from "react-dom";
 
 type ButtonProps = ComponentProps<"button"> & { kind?: "primary" | "quiet" | "danger" | "primary danger"; tight?: boolean; icon?: LucideIcon };
 export function Button({ kind, tight, icon: Icon, className, children, type = "button", ...p }: ButtonProps) {
@@ -74,14 +75,17 @@ export function Select({ label, hint, value, onChange, options, ...p }: Omit<Com
   );
   return label || hint ? <Field {...{ label, hint }} id={id}>{select}</Field> : select;
 }
-export function Switch({ label, hint, value, onChange, disabled }: { label: string; hint?: ReactNode; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+/** `bare` shows only the switch; the label is for screen readers. */
+export function Switch({ label, hint, value, onChange, disabled, bare }: { label: string; hint?: ReactNode; value: boolean; onChange: (v: boolean) => void; disabled?: boolean; bare?: boolean }) {
+  const box = <input type="checkbox" role="switch" aria-label={bare ? label : undefined} checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />;
+  if (bare) return box;
   return (
     <label className="switch">
       <span className="grow">
         {label}
         {hint && <span className="small faint">{hint}</span>}
       </span>
-      <input type="checkbox" role="switch" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      {box}
     </label>
   );
 }
@@ -167,7 +171,8 @@ export function Menu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
     const all = [...ref.current!.querySelectorAll<HTMLElement>("button:not([disabled])")];
     all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus();
   };
-  return (
+  // Outside an open dialog it would show, but not react.
+  return createPortal(
     <div ref={ref} popover="auto" role="menu" className="menu" onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => { if (e.key === "ArrowDown") move(1); else if (e.key === "ArrowUp") move(-1); else return; e.preventDefault(); }}>
       {at.items.map((i, n) =>
@@ -178,7 +183,8 @@ export function Menu({ at, onClose }: { at: MenuAt; onClose: () => void }) {
             {i.key && <kbd>{i.key}</kbd>}
           </button>
         ))}
-    </div>
+    </div>,
+    [...document.querySelectorAll("dialog:modal")].at(-1) ?? document.body,
   );
 }
 

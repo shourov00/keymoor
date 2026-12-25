@@ -1,15 +1,17 @@
 import { Activity,
   ArrowDown, ArrowDownToLine, ArrowUp, Braces, CircleDot, ClipboardPaste, Columns2, Copy, Ellipsis, Eraser, FolderOpen, History, KeyRound, LoaderCircle, Maximize2, Minimize2, Palette as Brush, Pencil, Radio, RefreshCw,
-  Rows2, Save, Search, TriangleAlert, Upload, X, type LucideIcon,
+  Rows2, Save, Search, Sparkles, TriangleAlert, Upload, X, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Ask } from "../app/Ask";
+import { assistant } from "../app/assistant";
 import { attempt, core, copy, count, library, openDialog, openMenu, pick, toast, useItems, usePreference } from "../app/core";
 import { boxes, leaves, map, setRatio, writeLayout } from "../app/layout";
 import { activeTab, askToClose, change, close, colorOf, go, place, shortcuts, shortcutText, split, tabs, type Session, type Tab } from "../app/sessions";
 import { showDashboard } from "../app/servers";
 import { useStore } from "../app/store";
 import { Button, IconButton, menuAt, SearchField, Segments, Spinner, useMedia, type MenuItem } from "../ui";
+import { AssistantBar } from "./Assistant";
 import { showFiles } from "./Files";
 import { editHost } from "./HostEditor";
 import { NameDialog } from "./parts";
@@ -20,6 +22,13 @@ const keyOf = (name: string) => { const s = shortcuts.find((s) => s.name === nam
 function sessionMenu(s: Session, tab: Tab): MenuItem[] {
   const v = s.view.value;
   const themes = [...library.value.theme.map((t) => t.value.name), ...library.value.themes.map((t) => t.name)];
+  const host = s.hostId;
+  const ofServer: MenuItem[] = host ? [
+    { label: "Files of this server", icon: FolderOpen, action: () => void showFiles(host, v.directory ?? undefined) },
+    { label: "Dashboard of this server", icon: Activity, action: () => showDashboard(host) },
+    { label: "Upload a file and paste its path", icon: Upload, disabled: !s.connected, action: async () => s.upload(await pick({ multiple: true })) },
+    { label: "Type the saved password", icon: KeyRound, disabled: !s.connected, action: () => s.typePassword() },
+  ] : [];
   return [
     { label: "Copy", icon: Copy, disabled: !s.term.hasSelection(), action: () => void copy(s.term.getSelection()) },
     { label: "Paste", icon: ClipboardPaste, action: () => void s.pasteFromClipboard() },
@@ -30,16 +39,14 @@ function sessionMenu(s: Session, tab: Tab): MenuItem[] {
     { label: tab.broadcast ? "Stop typing in all panes" : "Type in all panes", icon: Radio, disabled: leaves(tab.tree).length < 2, action: () => change(tab.id, { broadcast: !tab.broadcast }) },
     { label: "Save this layout as a workspace", icon: Save, action: () => saveWorkspace(tab) },
     null,
-    { label: "Files of this server", icon: FolderOpen, action: () => void showFiles(s.hostId, v.directory ?? undefined) },
-    { label: "Dashboard of this server", icon: Activity, action: () => showDashboard(s.hostId) },
-    { label: "Upload a file and paste its path", icon: Upload, disabled: !s.connected, action: async () => s.upload(await pick({ multiple: true })) },
-    { label: "Type the saved password", icon: KeyRound, disabled: !s.connected, action: () => s.typePassword() },
+    ...(assistant.value.name ? [{ label: "Describe a command", icon: Sparkles, action: () => assistant.set({ open: "command" }) }, { label: "Explain this output", icon: Sparkles, action: () => assistant.set({ open: "output" }) }] : []),
+    ...ofServer,
     { label: v.recording ? "Stop logging" : "Log this session", icon: CircleDot, disabled: !s.connected, action: () => void s.record() },
     { label: "Clear", icon: Eraser, action: () => s.term.clear() },
     { label: "Theme", icon: Brush, action: () => openMenu({ x: innerWidth - 260, y: 90, items: [{ label: "Default", action: () => { s.theme = undefined; s.style(); } }, null, ...themes.map((n) => ({ label: n, action: () => { s.theme = library.value.theme.find((t) => t.value.name === n)?.id ?? n; s.style(); } }))] }) },
     null,
     { label: "Reconnect", icon: RefreshCw, action: () => s.reconnect() },
-    { label: "Edit host", icon: Pencil, action: () => (go("hosts"), editHost(s.hostId)) },
+    ...(host ? [{ label: "Edit host", icon: Pencil, action: () => (go("hosts"), editHost(host)) }] : []),
     { label: "Close", icon: X, key: keyOf("Close pane"), action: () => void askToClose([s]) },
   ];
 }
@@ -76,12 +83,12 @@ function Connecting({ s }: { s: Session }) {
     return (
       <div className="cover">
         <div className="ask">
-          <div className="row"><TriangleAlert className="bad" size={20} /><h2>Could not connect to {s.name}</h2></div>
+          <div className="row"><TriangleAlert className="bad" size={20} /><h2>{s.hostId ? `Could not connect to ${s.name}` : "Could not open a terminal"}</h2></div>
           <p className="soft" style={{ overflowWrap: "anywhere" }}>{st.reason.charAt(0).toUpperCase() + st.reason.slice(1)}.</p>
           {v.steps.length > 0 && <ol className="steps">{v.steps.slice(-4).map((x, i) => <li key={i} className="small faint">{x.text}</li>)}</ol>}
           <div className="row wrap" style={{ justifyContent: "flex-end" }}>
             <Button onClick={() => close(s)}>Close</Button>
-            <Button onClick={() => { go("hosts"); editHost(s.hostId); }}>Edit host</Button>
+            {s.hostId && <Button onClick={() => { go("hosts"); editHost(s.hostId); }}>Edit host</Button>}
             <Button kind="primary" icon={RefreshCw} onClick={() => s.reconnect()} autoFocus>Try again</Button>
           </div>
         </div>
@@ -189,8 +196,8 @@ function Pane({ s, tab, style, single }: { s: Session; tab: Tab; style: CSSPrope
   );
   return (
     <section className={"pane" + (active && !single ? " active" : "")} style={style} aria-label={s.name} onFocusCapture={() => !active && change(tab.id, { active: s })}
-      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(), setOver(true); }} onDragLeave={() => setOver(false)}
-      onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); void s.upload([...e.dataTransfer.files]); }}>
+      onDragOver={(e) => { if (s.hostId && e.dataTransfer.types.includes("Files")) e.preventDefault(), setOver(true); }} onDragLeave={() => setOver(false)}
+      onDrop={(e) => { if (!e.dataTransfer.files.length || !s.hostId) return; e.preventDefault(); setOver(false); void s.upload([...e.dataTransfer.files]); }}>
       <header className={"panehead" + (color ? " tinted" : "")} style={color ? ({ "--tab": color } as CSSProperties) : undefined}>
         <span className="cut">{s.name}</span>
         <span className="cut faint small grow mono">{v.running || v.title || v.directory || `${s.host.username ? s.host.username + "@" : ""}${s.host.address}`}</span>
@@ -206,6 +213,7 @@ function Pane({ s, tab, style, single }: { s: Session; tab: Tab; style: CSSPrope
       {v.passwordPrompt && s.connected && <Button className="floating" icon={KeyRound} onClick={() => s.typePassword()}>Type the saved password</Button>}
       {v.back && <IconButton className="floating down" label="To the newest output" icon={ArrowDownToLine} onClick={() => { s.term.scrollToBottom(); s.focus(); }} />}
       {v.searching && <Find s={s} />}
+      {active && <AssistantBar s={s} />}
       <Suggestions s={s} />
       <StateLine s={s} />
       <Connecting s={s} />
@@ -255,7 +263,7 @@ function SidePanel({ s, kind }: { s: Session; kind: "snippets" | "history" }) {
         <IconButton label="Close" icon={X} onClick={() => { place.set({ panel: null }); s.focus(); }} />
       </div>
       <SearchField className="" value={query} onChange={set} placeholder={kind === "snippets" ? "Search snippets" : "Search commands"} />
-      {kind === "history" && <Segments label="Where" value={here ? "here" : "all"} onChange={(v) => setHere(v === "here")} options={[{ value: "here", label: "This host" }, { value: "all", label: "All hosts" }]} />}
+      {kind === "history" && s.hostId && <Segments label="Where" value={here ? "here" : "all"} onChange={(v) => setHere(v === "here")} options={[{ value: "here", label: "This host" }, { value: "all", label: "All hosts" }]} />}
       <ul className="list scroll">
         {kind === "snippets"
           ? shown.map((x) => (
@@ -275,7 +283,7 @@ function SidePanel({ s, kind }: { s: Session; kind: "snippets" | "history" }) {
             ))}
         {(kind === "snippets" ? shown : commands).length === 0 && <li className="faint small" style={{ padding: 12 }}>{query ? "Nothing found." : kind === "snippets" ? "Snippets are commands you use again and again. Add some on the Snippets page." : "Commands you run appear here."}</li>}
       </ul>
-      {kind === "history" && s.connected && keeps && <Button title="Reads what the shell on the server remembers. Nothing is changed there." onClick={() => void addHistory()}>Add the server’s history</Button>}
+      {kind === "history" && s.hostId && s.connected && keeps && <Button title="Reads what the shell on the server remembers. Nothing is changed there." onClick={() => void addHistory()}>Add the server’s history</Button>}
     </aside>
   );
 }

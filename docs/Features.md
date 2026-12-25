@@ -26,7 +26,7 @@ The Mac app and the web version are in daily use. **The others are new, and nobo
 | Jump hosts, also inherited from a group; SOCKS5 and HTTP proxies | ● | |
 | Agent forwarding, the system's SSH agent | ● | System agent on the Mac only |
 | Mosh, Telnet | ● | |
-| Serial console | ◐ | Mac only, tested with a virtual port |
+| Serial console | ◐ | Mac, Windows, Linux; tested with a virtual port on the Mac |
 | Local terminal | ● | Mac only |
 | Local, remote and dynamic port forwarding, saved rules | ● | iPadOS pauses it in the background |
 | Automatic reconnect, resuming tmux | ● | |
@@ -100,9 +100,10 @@ Linux servers, over SSH. Nothing gets installed.
 | Nested groups with inherited settings, tags, identities | ● | |
 | Making and importing keys, installing a key on a server | ● | |
 | Keys in the Secure Enclave | ○ | |
-| FIDO2 security keys | ◐ | USB on the Mac; no real key was tried |
-| Import from `~/.ssh`, CSV, PuTTY, MobaXterm, SecureCRT; export | ● | |
-| Import from Termius on the Mac | ◐ | Reads its local data after you allow it. An update of Termius may break it |
+| FIDO2 security keys | ◐ | USB on Mac, Windows and Linux; no real key was tried |
+| Import from `~/.ssh`, CSV and the files of more than 20 programs, also with their passwords | ◐ | Tested with files made after the formats, not with files from every program itself |
+| Export in 14 formats, on request with passwords and keys | ● | Every format is read back in the tests |
+| Import from Termius on Mac, Windows and Linux | ◐ | Reads its local data after you allow it. Tried with a real Termius on the Mac only. An update of Termius may break it |
 | Hosts from AWS, DigitalOcean and Azure | ◐ | |
 | Encrypted backup file, app lock | ● | |
 | Check for reused, weak, unused and leaked passwords and keys | ● | |
@@ -112,7 +113,7 @@ Linux servers, over SSH. Nothing gets installed.
 
 ## Windows, Linux, Android and web
 
-These four share their screens. They have terminals, files, snippets, keys, logs, dashboard, security, monitor and sync. They have no port forwarding, Mosh, Telnet, serial, local terminals, security keys for SSH, assistant, workspaces or hosts from cloud accounts.
+These four share their screens. They have terminals, files, snippets, keys, logs, dashboard, security, monitor, sync, Telnet, import and export. The three apps add port forwarding, Mosh, the assistant, hosts from cloud accounts and installing the monitor. Windows and Linux also have local terminals, serial ports, security keys and the import from Termius. A web page in a browser may not do these things.
 
 | Feature | | Remarks |
 |---|---|---|

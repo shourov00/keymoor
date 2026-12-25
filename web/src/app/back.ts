@@ -2,6 +2,7 @@ import type { Bridge } from "./android";
 import { overlay } from "./core";
 import { go, place, sessions, tabs } from "./sessions";
 import { transfers } from "./transfers";
+import { tunnels } from "./tunnels";
 
 /** Android's back button: closes what is on top. False if nothing is, and the app goes to the background. */
 export function back(): boolean {
@@ -22,9 +23,10 @@ export function startOnAndroid(app: Bridge) {
   (window as { kodescapeBack?: () => boolean }).kodescapeBack = back;
   let told = 0;
   const tell = () => {
-    const n = sessions().length + transfers.value.all.filter((t) => ["waiting", "running"].includes(t.state)).length;
+    const n = sessions().length + transfers.value.all.filter((t) => ["waiting", "running"].includes(t.state)).length + Object.keys(tunnels.value.running).length;
     if (n !== told) app.open((told = n));
   };
   tabs.subscribe(tell);
   transfers.subscribe(tell);
+  tunnels.subscribe(tell);
 }

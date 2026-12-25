@@ -1,5 +1,5 @@
 use crate::connect::ConnectionPrompts;
-use crate::{fail, runtime, Core, Result};
+use crate::{fail, Core, Result};
 use async_trait::async_trait;
 use net_ssh::{Connector, ForwardKind, ForwardRule, ForwardState, ForwardStats, SshConnection, Tunnel};
 use std::sync::Arc;
@@ -40,11 +40,12 @@ impl Core {
             RuleKind::Remote => ForwardKind::Remote { host: target.0, port: target.1 },
             RuleKind::Dynamic => ForwardKind::Dynamic,
         };
-        let _rt = runtime().enter();
+        #[cfg(not(target_arch = "wasm32"))]
+        let _rt = crate::runtime().enter();
         let connector = Arc::new(HostConnector { core: self, host_id: r.host_id, prompts });
         let tunnel = Tunnel::start(ForwardRule { kind, bind_address: r.bind_address, bind_port: r.bind_port }, connector);
         let mut watch = tunnel.watch();
-        tokio::spawn(async move {
+        crate::start(async move {
             loop {
                 let state = watch.borrow_and_update().clone();
                 events.state(state);

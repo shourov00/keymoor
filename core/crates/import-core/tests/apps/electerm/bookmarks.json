@@ -1,0 +1,71 @@
+{
+  "bookmarkGroups": [
+    {
+      "id": "default",
+      "title": "default",
+      "bookmarkIds": [
+        "b2"
+      ],
+      "bookmarkGroupIds": [
+        "g1"
+      ]
+    },
+    {
+      "id": "g1",
+      "title": "Production",
+      "level": 2,
+      "bookmarkIds": [
+        "b1"
+      ],
+      "bookmarkGroupIds": []
+    }
+  ],
+  "bookmarks": [
+    {
+      "id": "b1",
+      "title": "web-1",
+      "type": "ssh",
+      "host": "web1.example.com",
+      "port": 2222,
+      "username": "deploy",
+      "authType": "password",
+      "password": "sample-pass",
+      "description": "web server",
+      "enableSsh": true,
+      "enableSftp": true,
+      "hasHopping": true,
+      "connectionHoppings": [
+        {
+          "host": "192.0.2.10",
+          "port": 22,
+          "username": "ops",
+          "authType": "password",
+          "password": "sample-pass"
+        }
+      ],
+      "sshTunnels": [
+        {
+          "sshTunnel": "forwardLocalToRemote",
+          "sshTunnelLocalHost": "127.0.0.1",
+          "sshTunnelLocalPort": 8080,
+          "sshTunnelRemoteHost": "127.0.0.1",
+          "sshTunnelRemotePort": 80,
+          "name": "site"
+        }
+      ],
+      "runScripts": [
+        {
+          "delay": 500,
+          "script": "uptime"
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "title": "old-switch",
+      "type": "telnet",
+      "host": "192.0.2.20",
+      "port": 23
+    }
+  ]
+}
