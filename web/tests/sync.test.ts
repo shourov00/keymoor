@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { Google, project, refreshToken } from "./google";
-import { expect, test as base, type Hub } from "./world";
+import { expect, test as base } from "./world";
 
-const test = base.extend<{ another: (more?: { account?: string; hub?: Hub }) => Promise<Page> }, { google: Google }>({
+const test = base.extend<{ another: (more?: { account?: string; app?: boolean }) => Promise<Page> }, { google: Google }>({
   google: [
     async ({}, use) => {
       const g = await Google.start();
@@ -14,9 +14,10 @@ const test = base.extend<{ another: (more?: { account?: string; hub?: Hub }) => 
   another: async ({ google, hub }, use) => {
     const wrong: string[] = [];
     const contexts: { close(): Promise<void> }[] = [];
-    await use(async ({ account = "ann" } = {}) => {
+    await use(async ({ account = "ann", app = false } = {}) => {
       const c = await google.browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
       contexts.push(c);
+      if (app) await c.addInitScript(() => Object.assign(window, { kodescape: { app: "linux" } }));
       const page = await c.newPage();
       page.on("pageerror", (e) => wrong.push(String(e)));
       page.on("console", (m) => m.type() === "error" && !/401|403|409|400|404|ERR_|Failed to load/.test(m.text()) && wrong.push(m.text()));
@@ -24,7 +25,7 @@ const test = base.extend<{ another: (more?: { account?: string; hub?: Hub }) => 
       await page.goto(hub.signIn);
       await page.getByRole("button", { name: "Continue without a password" }).click();
       await page.getByText("Add your first server").waitFor();
-      await page.evaluate(([a, token]) => Object.assign(window.testing, { google: { uid: a, email: `${a}@example.com`, token } }), [account, refreshToken(account)] as const);
+      if (!app) await page.evaluate(([a, token]) => Object.assign(window.testing, { google: { uid: a, email: `${a}@example.com`, token } }), [account, refreshToken(account)] as const);
       return page;
     });
     for (const c of contexts) await c.close();
@@ -181,4 +182,24 @@ test("another account is refused, and says what to do", async ({ another }) => {
   await dialog(e).getByRole("button", { name: "Start syncing" }).click();
   await dialog(e).getByText("rules must be published").waitFor();
   await look(e, "rules");
+});
+
+test("the window of an app signs in through the user's browser", async ({ another, hub }) => {
+  const a = await another({ app: true });
+  await nav(a, "Settings");
+  await expect(a.getByText("Signed-in browsers")).toHaveCount(0);
+  const opened = a.context().waitForEvent("page");
+  await a.getByRole("button", { name: "Sign in with Google" }).click();
+  await a.getByRole("heading", { name: "Go on in your browser" }).waitFor();
+  // In a real app this page opens in another browser, which has no session with the hub.
+  const b = await opened;
+  await b.getByRole("heading", { name: "Sign in to Kodescape Shell" }).waitFor();
+  expect(new URL(b.url()).hash).toBe("");
+  await look(b, "hand-back");
+  await b.evaluate((token) => Object.assign(window.testing, { google: { uid: "ann", email: "ann@example.com", token } }), refreshToken("ann"));
+  await b.getByRole("button", { name: "Sign in with Google" }).click();
+  await b.getByRole("heading", { name: "You are signed in" }).waitFor();
+  await dialog(a).getByText("Your vault is already in use on another device.").waitFor();
+  await expect(a.getByRole("heading", { name: "Go on in your browser" })).toHaveCount(0);
+  expect(hub.log).not.toMatch(/refresh-ann/);
 });

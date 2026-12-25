@@ -66,9 +66,19 @@ fn in_words(e: &reqwest::Error, limit: Duration) -> String {
         all.pop().unwrap_or_default()
     }
 }
+#[cfg(not(target_os = "android"))]
+pub fn client() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+}
+/// Android only shows its list of certificates to Java, so Mozilla's list comes along.
+#[cfg(target_os = "android")]
+pub fn client() -> reqwest::ClientBuilder {
+    let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|c| reqwest::Certificate::from_der(c).ok());
+    reqwest::Client::builder().tls_certs_only(roots)
+}
 pub fn web_client(w: &Web, limit: Duration) -> Result<reqwest::Client, String> {
     let follow = if w.follow { reqwest::redirect::Policy::limited(10) } else { reqwest::redirect::Policy::none() };
-    reqwest::Client::builder()
+    client()
         .timeout(limit)
         .redirect(follow)
         .tls_info(true)
@@ -205,6 +215,10 @@ pub async fn dns(d: &Dns, limit: Duration) -> Outcome {
     let work = async {
         let kind = d.record.parse().map_err(|_| "this kind of record is not known".to_owned())?;
         let builder = if d.server.trim().is_empty() {
+            // Android tells only Java which servers it asks.
+            if cfg!(target_os = "android") {
+                return Err("on Android, name the DNS server to ask".into());
+            }
             TokioResolver::builder_tokio().map_err(|e| e.to_string())?
         } else {
             let (ip, port) = match d.server.trim().parse::<SocketAddr>() {

@@ -8,8 +8,8 @@ export interface Transfer {
   name: string;
   /** Such as “to web-1”. */
   where: string;
-  from: Place;
-  to: Place;
+  /** Asked for at each try, because a lost connection is made again under another number. */
+  places: () => Promise<{ from: Place; to: Place }>;
   /** What a download is saved as. */
   saveAs?: string;
   state: "waiting" | "running" | "paused" | "done" | "failed" | "cancelled";
@@ -36,7 +36,7 @@ function next() {
 async function run(t: Transfer) {
   put(t.id, { state: "running", progress: undefined, problem: undefined });
   try {
-    const { report: r, blob } = await core.transfer({ from: t.from, to: t.to, conflict: "ask" }, (progress) => put(t.id, { progress }), askInDialog(`Copying ${t.name}`), (task) => put(t.id, { task }));
+    const { report: r, blob } = await core.transfer({ ...(await t.places()), conflict: "ask" }, (progress) => put(t.id, { progress }), askInDialog(`Copying ${t.name}`), (task) => put(t.id, { task }));
     if (blob && r.files) save(blob, t.saveAs ?? t.name);
     const failed = r.failed.length;
     put(t.id, { state: failed ? "failed" : "done", report: r, problem: failed ? `${failed} could not be copied: ${r.failed[0].path}: ${r.failed[0].reason}` : undefined });

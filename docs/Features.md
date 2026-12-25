@@ -6,7 +6,14 @@
 | ◐ | Partly tested, or tested with stand-ins for an outside service |
 | ○ | Written, but nobody has seen it work yet |
 
-**Nobody has used the app on a physical iPad or iPhone yet.** It was tried in the simulators. The Mac app and the web version are in daily use.
+The Mac app and the web version are in daily use. **The others are new, and nobody has used them on a real device yet:**
+
+| App | Tried so far |
+|---|---|
+| iPhone, iPad | In the simulators |
+| Android | In the emulator with Android 16: terminal, keyboard, files, copying both ways, background, dark mode |
+| Linux | On Ubuntu 24.04 and Debian 13: installing, starting, updating, removing. The Fedora package has only been built |
+| Windows | With Wine: setup, starting without its window, updating, removing. **Its window has not been seen on a real Windows yet** |
 
 ## Connections
 
@@ -84,7 +91,7 @@ Linux servers, over SSH. Nothing gets installed.
 | History, uptime over a year, public status page | ● | |
 | Email, Telegram, Slack, Discord, ntfy, webhook | ◐ | Tested with stand-ins |
 | Messages in the browser | ◐ | |
-| Installing the hub from the app | ● | Linux with systemd |
+| Installing the hub from the app | ● | From the Apple apps, on Linux with systemd |
 
 ## Vault and sync
 
@@ -103,9 +110,18 @@ Linux servers, over SSH. Nothing gets installed.
 | Sync through iCloud | ○ | Needs a paid Apple membership and your own build |
 | Shared vaults | ◐ | Needs your own account server |
 
-## Web version
+## Windows, Linux, Android and web
 
-It has terminals, files, snippets, keys, logs, dashboard, security and monitor. A browser does not allow port forwarding, Mosh, Telnet, serial, local terminals and security keys for SSH.
+These four share their screens. They have terminals, files, snippets, keys, logs, dashboard, security, monitor and sync. They have no port forwarding, Mosh, Telnet, serial, local terminals, security keys for SSH, assistant, workspaces or hosts from cloud accounts.
+
+| Feature | | Remarks |
+|---|---|---|
+| The hub inside the app, reachable from this device only | ● | |
+| Google sign-in through your own browser, handed back to the app | ◐ | Tested with a stand-in for Google |
+| Files and pages open in the system's own programs, downloads in its Downloads folder | ◐ | |
+| Android: typing with corrections and suggestions of the keyboard | ● | |
+| Android: connections go on in the background, with a notification | ◐ | |
+| Files connect again by themselves after a sleep | ● | |
 
 ## Not there
 

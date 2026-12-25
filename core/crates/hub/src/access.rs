@@ -20,7 +20,7 @@ use subtle::ConstantTimeEq;
 const COOKIE: &str = "hub";
 const FORGOTTEN: i64 = 90 * 86400;
 
-fn random<const N: usize>() -> [u8; N] {
+pub fn random<const N: usize>() -> [u8; N] {
     let mut b = [0; N];
     getrandom::fill(&mut b).expect("random numbers are available");
     b
@@ -34,7 +34,6 @@ impl Key {
     /// Reads the key, or makes one that only this user account can read.
     pub fn load(folder: &std::path::Path) -> Result<Self> {
         use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
         let path = folder.join("access-key");
         let bad = |e: std::io::Error| Error::Internal(format!("{}: {e}", path.display()));
         match std::fs::read_to_string(&path) {
@@ -44,7 +43,12 @@ impl Key {
             Err(e) => return Err(bad(e)),
         }
         let key = B64.encode(random::<32>());
-        let mut f = std::fs::File::options().write(true).create_new(true).mode(0o600).open(&path).map_err(bad)?;
+        let mut options = std::fs::File::options();
+        options.write(true).create_new(true);
+        // On Windows the user's own folder is closed to other users already.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut f = options.open(&path).map_err(bad)?;
         f.write_all(key.as_bytes()).map_err(bad)?;
         Ok(Self(key))
     }
@@ -79,7 +83,7 @@ impl Attempts {
 
 /// Requests that change something, and WebSockets, must come from the hub's own page: browsers send
 /// the cookie with those of other sites too.
-fn same_origin(headers: &HeaderMap) -> bool {
+pub fn same_origin(headers: &HeaderMap) -> bool {
     let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else { return false };
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
     origin.split_once("://").is_some_and(|(_, h)| !host.is_empty() && h.eq_ignore_ascii_case(host))

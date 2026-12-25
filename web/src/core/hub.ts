@@ -1,3 +1,4 @@
+import { product, shellApp } from "../product";
 import { CoreError } from "./client";
 
 export async function hub<T = null>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -20,7 +21,7 @@ export function browserName(): string {
   const a = navigator.userAgent;
   const name = /Edg\//.test(a) ? "Edge" : /Firefox\//.test(a) ? "Firefox" : /Chrome\//.test(a) ? "Chrome" : /Safari\//.test(a) ? "Safari" : "Browser";
   const system = /iPad/.test(a) || (/Mac/.test(a) && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(a) ? "iPhone" : /Android/.test(a) ? "Android" : /Mac/.test(a) ? "Mac" : /Windows/.test(a) ? "Windows" : "Linux";
-  return `${name} on ${system}`;
+  return `${shellApp ? product.name : name} on ${system}`;
 }
 export const signIn = (key: string) => hub("session", { body: { key: key.replace(/^.*#key=/, "").trim(), label: browserName() } });
 

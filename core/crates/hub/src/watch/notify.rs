@@ -285,7 +285,18 @@ async fn email(host: &str, port: u16, security: &str, (user, password): (&str, &
         "starttls" => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host),
         _ => AsyncSmtpTransport::<Tokio1Executor>::relay(host),
     };
-    let mut server = server.map_err(|e| bad(e.to_string()))?.port(port).timeout(Some(Duration::from_secs(20)));
+    let server = server.map_err(|e| bad(e.to_string()))?;
+    #[cfg(target_os = "android")]
+    let server = {
+        use lettre::transport::smtp::client::{CertificateStore, Tls, TlsParameters};
+        let tls = TlsParameters::builder(host.to_owned()).certificate_store(CertificateStore::WebpkiRoots).build().map_err(|e| bad(e.to_string()))?;
+        match security {
+            "none" => server,
+            "starttls" => server.tls(Tls::Required(tls)),
+            _ => server.tls(Tls::Wrapper(tls)),
+        }
+    };
+    let mut server = server.port(port).timeout(Some(Duration::from_secs(20)));
     if !user.is_empty() {
         server = server.credentials((user.to_owned(), password.to_owned()).into());
     }

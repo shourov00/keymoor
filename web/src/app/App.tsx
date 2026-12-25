@@ -13,7 +13,9 @@ import { Snippets } from "../screens/Snippets";
 import { TerminalArea } from "../screens/Terminal";
 import { colors, HostBadge } from "../screens/parts";
 import { Button, Dialog, IconButton, Menu, menuAt, useMedia } from "../ui";
+import { android } from "./android";
 import { AskDialog } from "./Ask";
+import { startOnAndroid } from "./back";
 import { closeDialog, core, dismiss, openMenu, overlay, sync, usePreference, vault } from "./core";
 import { leaves } from "./layout";
 import { followMessages, monitors } from "./monitors";
@@ -154,7 +156,7 @@ export function Shell() {
   const narrow = useMedia("(max-width: 1099px)");
   const full = useStore(wide, (w) => w.sidebar);
   const { view, section } = useStore(place, (p) => p);
-  useEffect(() => (restore(), followMessages()), []);
+  useEffect(() => (restore(), android && startOnAndroid(android), followMessages()), []);
   useEffect(() => {
     document.title = view === "session" ? `${activeTab()?.active.name ?? ""} · ${product.name}` : `${sections.find((s) => s.id === section)!.name} · ${product.name}`;
   });

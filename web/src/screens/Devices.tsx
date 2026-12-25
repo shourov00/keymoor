@@ -1,3 +1,4 @@
+import { product } from "../product";
 import { CircleArrowLeft, CircleArrowRight, ExternalLink, Globe, Laptop, LogOut, ShieldAlert, ShieldCheck, Smartphone, Tablet, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { ago, attempt, closeDialog, core, openDialog, sync, toast, vault } from "../app/core";
@@ -71,7 +72,7 @@ export function Devices() {
           <li key={s.id} className="item" style={{ padding: "6px 0" }}>
             <Icon size={18} className="faint" aria-hidden />
             <span className="grow">
-              <div className="cut">{s.about.label} {s.is_this_device && <span className="chip accent">This browser</span>}</div>
+              <div className="cut">{s.about.label} {s.is_this_device && <span className="chip accent">This {product.here}</span>}</div>
               <div className="sub num">{[s.about.system, s.about.app && `version ${s.about.app}`, active(s)].filter(Boolean).join(" · ")}</div>
               <div className="sub num">Signed in {when(s.began)}{!s.opens_vault && ", cannot open the vault"}</div>
             </span>
@@ -81,7 +82,7 @@ export function Devices() {
       })}</ul>
       {others.length > 0 && <div><Button icon={LogOut} kind="danger" onClick={() => end(others)}>Sign out everywhere else</Button></div>}
       <div><h3 className="label">Security check</h3><ul className="list">
-        <Point good={status.password} yes="The vault has a password in this browser" no="No password: anybody who uses this browser can open the vault. Set one under Vault." />
+        <Point good={status.password} yes={`The vault has a password in this ${product.here}`} no={`No password: anybody who uses this ${product.here} can open the vault. Set one under Vault.`} />
         <Point good={!old.length} yes="No device is signed in without being used" no={`${old.map((s) => s.about.label).join(", ")}: not used for three months`}><Button tight onClick={() => end(old)}>Sign out</Button></Point>
       </ul>
         <p className="small"><a href="https://myaccount.google.com/device-activity" target="_blank" rel="noreferrer">Where your Google account is signed in <ExternalLink size={13} aria-hidden /></a> · <a href="https://myaccount.google.com/security-checkup" target="_blank" rel="noreferrer">Its security check <ExternalLink size={13} aria-hidden /></a></p></div>

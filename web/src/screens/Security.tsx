@@ -1,3 +1,4 @@
+import { product } from "../product";
 import { ChevronRight, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { attempt, core, count, find, library, openDialog } from "../app/core";
@@ -59,7 +60,7 @@ export function SecurityCheck() {
       {leaks && !leaks.leaked.length && <Good>{leaks.checked ? `${count(leaks.checked, "password")} checked, not found in any leak` : "No passwords are saved"}</Good>}
       {!!leaks?.leaked.length && <div>{leaks.leaked.map((l, i) => <Finding key={i} title="Leaked password" advice={`Seen ${l.times.toLocaleString()} times in stolen data. Change it on the server first, then here.`} items={l.items} tone="bad" />)}</div>}
       <div><Button disabled={busy} onClick={() => void check()}>{busy ? "Checking…" : "Check for leaked passwords"}</Button></div>
-      <p className="small faint">Asks haveibeenpwned.com. No password leaves this browser: only the first 5 characters of its hash are sent, which fit hundreds of passwords.</p>
+      <p className="small faint">Asks haveibeenpwned.com. No password leaves this {product.here}: only the first 5 characters of its hash are sent, which fit hundreds of passwords.</p>
     </>
   );
 }

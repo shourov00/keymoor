@@ -1,6 +1,8 @@
 //! The hub never sees passwords, keys or terminal content: SSH is encrypted in the browser.
 
 mod access;
+pub mod embed;
+mod handoff;
 mod relay;
 mod store;
 mod watch;
@@ -90,6 +92,7 @@ pub struct Hub {
     key: access::Key,
     attempts: access::Attempts,
     watch: watch::Watch,
+    handoff: handoff::Handoff,
     ended: tokio::sync::broadcast::Sender<String>,
 }
 
@@ -99,7 +102,7 @@ impl Hub {
         let key = access::Key::load(&config.data)?;
         let db = store::open(&config.data.join("hub.db"))?;
         let watch = watch::Watch::new(&db)?;
-        Ok(Arc::new(Self { config, local, db: Mutex::new(db), key, watch, attempts: Default::default(), ended: tokio::sync::broadcast::channel(64).0 }))
+        Ok(Arc::new(Self { config, local, db: Mutex::new(db), key, watch, handoff: Default::default(), attempts: Default::default(), ended: tokio::sync::broadcast::channel(64).0 }))
     }
     pub fn address(&self) -> String {
         self.config.public_url.clone().unwrap_or_else(|| {
@@ -144,6 +147,8 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/sessions/{id}", delete(access::end_session))
         .route("/relay", get(relay::connect))
         .route("/firebase", get(firebase).put(set_firebase))
+        .route("/handoff", get(handoff::fetch).post(handoff::ask))
+        .route("/handoff/answer", post(handoff::answer))
         .route("/ping", post(|_: access::User, State(_): State<Arc<Hub>>| async { StatusCode::NO_CONTENT }))
         .merge(watch::routes())
         .fallback(|| async { Error::NotFound })
@@ -170,5 +175,9 @@ pub fn router(hub: Arc<Hub>) -> Router {
 
 pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener) -> std::io::Result<()> {
     watch::start(&hub).map_err(|e| std::io::Error::other(format!("{e:?}")))?;
+    answer(hub, listener).await
+}
+/// Only answers: for a second address of a hub that [`serve`] runs already.
+pub async fn answer(hub: Arc<Hub>, listener: tokio::net::TcpListener) -> std::io::Result<()> {
     axum::serve(listener, router(hub).into_make_service_with_connect_info::<SocketAddr>()).await
 }

@@ -29,6 +29,29 @@ async fn echo() -> u16 {
 }
 
 #[tokio::test]
+async fn a_browser_hands_an_account_to_the_app() {
+    let w = World::new(|_| {}).await;
+    let (app, other) = (w.sign_in().await, w.sign_in().await);
+    let post = |path: &str, cookie: &str, origin: &str, body: Value| w.http.post(format!("{}{path}", w.url)).header("cookie", cookie).header("origin", origin).json(&body).send();
+    assert_eq!(w.get("/api/handoff", &app).await.0, 404);
+    assert_eq!(post("/api/handoff", "", &w.url, json!({})).await.unwrap().status(), 401);
+    let old: Value = post("/api/handoff", &app, &w.url, json!({})).await.unwrap().json().await.unwrap();
+    let new: Value = post("/api/handoff", &app, &w.url, json!({})).await.unwrap().json().await.unwrap();
+    assert_eq!(w.get("/api/handoff", &app).await.0, 204);
+    let answer = |secret: &Value| json!({ "secret": secret, "answer": { "account": { "uid": "u" } } });
+    // The browser has no session. An old, a wrong or a strange page's answer does not count.
+    assert_eq!(post("/api/handoff/answer", "", &w.url, answer(&old["secret"])).await.unwrap().status(), 403);
+    assert_eq!(post("/api/handoff/answer", "", &w.url, answer(&json!("x"))).await.unwrap().status(), 403);
+    assert_eq!(post("/api/handoff/answer", "", "https://elsewhere.example", answer(&new["secret"])).await.unwrap().status(), 403);
+    assert_eq!(post("/api/handoff/answer", "", &w.url, answer(&new["secret"])).await.unwrap().status(), 204);
+    assert_eq!(post("/api/handoff/answer", "", &w.url, answer(&new["secret"])).await.unwrap().status(), 403);
+    assert_eq!(w.get("/api/handoff", &other).await.0, 404);
+    let (status, got) = w.get("/api/handoff", &app).await;
+    assert_eq!((status.as_u16(), &got["account"]["uid"]), (200, &json!("u")));
+    assert_eq!(w.get("/api/handoff", &app).await.0, 404);
+}
+
+#[tokio::test]
 async fn signing_in_and_out() {
     let w = World::new(|_| {}).await;
     assert_eq!(w.get("/api/session", "").await.0, 401);

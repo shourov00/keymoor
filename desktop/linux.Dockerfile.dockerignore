@@ -1,0 +1,8 @@
+*
+!core
+core/target
+!desktop
+desktop/target
+!build/linux/web
+!apple/App/Resources/Licenses.txt
+!LICENSE

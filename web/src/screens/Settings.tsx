@@ -6,7 +6,7 @@ import { shortcuts, shortcutText } from "../app/sessions";
 import { useStore } from "../app/store";
 import { hub, type HubSession } from "../core/hub";
 import type { HighlightRule, Theme } from "../core/types";
-import { product } from "../product";
+import { product, shellApp } from "../product";
 import { Button, Dialog, IconButton, Input, Segments, Select, Switch } from "../ui";
 import { ImportDialog } from "./Import";
 import { Header } from "./parts";
@@ -108,7 +108,7 @@ function PasswordDialog({ has }: { has: boolean }) {
   return (
     <Dialog title={has ? "Change vault password" : "Set a vault password"} onClose={closeDialog} onSubmit={go} foot={<><Button onClick={closeDialog}>Cancel</Button><Button type="submit" kind="primary" disabled={has ? !old : !password}>{has && !password ? "Remove password" : "Save"}</Button></>}>
       {has && <Input label="Current password" value={old} onChange={setOld} secret autoComplete="current-password" />}
-      <Input label="New password" value={password} onChange={(v) => { set(v); setError(""); }} secret hint={has ? "Leave it empty to use the vault without a password in this browser." : "Nobody can reset it for you."} />
+      <Input label="New password" value={password} onChange={(v) => { set(v); setError(""); }} secret hint={has ? `Leave it empty to use the vault without a password in this ${product.here}.` : "Nobody can reset it for you."} />
       <Input label="Repeat it" value={again} onChange={(v) => { setAgain(v); setError(""); }} secret error={error} />
     </Dialog>
   );
@@ -144,14 +144,14 @@ function Browsers() {
   const load = () => void hub<HubSession[]>("sessions").then(set, () => {});
   useEffect(load, []);
   const end = async (s: HubSession) => {
-    if (s.this && !(await confirm({ title: "Sign out this browser?", text: "Open terminals end. Your vault stays here, but you need the hub’s key to use it again.", action: "Sign out", danger: true }))) return;
+    if (s.this && !(await confirm({ title: `Sign out this ${product.here}?`, text: "Open terminals end. Your vault stays here, but you need the hub’s key to use it again.", action: "Sign out", danger: true }))) return;
     await attempt(hub(`sessions/${s.id}`, { method: "DELETE" }));
     if (s.this) location.reload();
     else load();
   };
   return (
     <ul className="list">{list.map((s) => (
-      <li key={s.id} className="item" style={{ padding: "6px 0" }}><MonitorSmartphone size={18} className="faint" aria-hidden /><span className="grow"><div className="cut">{s.label} {s.this && <span className="chip accent">This browser</span>}</div><div className="sub num">Used {ago(s.seen)}</div></span><Button tight icon={LogOut} onClick={() => void end(s)}>Sign out</Button></li>
+      <li key={s.id} className="item" style={{ padding: "6px 0" }}><MonitorSmartphone size={18} className="faint" aria-hidden /><span className="grow"><div className="cut">{s.label} {s.this && <span className="chip accent">This {product.here}</span>}</div><div className="sub num">Used {ago(s.seen)}</div></span><Button tight icon={LogOut} onClick={() => void end(s)}>Sign out</Button></li>
     ))}</ul>
   );
 }
@@ -222,7 +222,7 @@ export function Settings() {
       </Part>
       <Part name="Logs" about="What was on the screen of a terminal, encrypted like the rest of the vault."><LogSettings /></Part>
       <Part name="Vault" about="Everything in it is encrypted before it is stored.">
-        <div className="row"><span className="grow">{status.password ? "Protected by a password" : "No password: this browser opens it by itself"}</span><Button icon={KeyRound} onClick={() => openDialog(<PasswordDialog has={status.password} />)}>{status.password ? "Change" : "Set password"}</Button></div>
+        <div className="row"><span className="grow">{status.password ? "Protected by a password" : `No password: this ${product.here} opens it by itself`}</span><Button icon={KeyRound} onClick={() => openDialog(<PasswordDialog has={status.password} />)}>{status.password ? "Change" : "Set password"}</Button></div>
         {status.password && <Select label="Lock when not used" value={String(status.lockAfter)} onChange={(v) => void attempt(core.call("setLockAfter", Number(v)))} options={lockChoices} />}
         <div className="row wrap"><Button icon={Download} onClick={() => openDialog(<BackupDialog />)}>Back up</Button><Button icon={Upload} onClick={async () => { const [file] = await pick(); if (file) openDialog(<BackupDialog file={file} />); }}>Restore</Button></div>
       </Part>
@@ -233,7 +233,7 @@ export function Settings() {
         <div className="row wrap"><Button icon={FileDown} onClick={() => openDialog(<ImportDialog />)}>Import</Button><Button icon={Download} onClick={() => void exportHosts("csv").catch(report)}>Save as CSV</Button><Button icon={Download} onClick={() => void exportHosts("ssh").catch(report)}>Save as SSH config</Button></div>
         <p className="small faint">Saved files hold no passwords.</p>
       </Part>
-      <Part name="Signed-in browsers" about="Who may use this hub to reach your servers."><Browsers /></Part>
+      {!shellApp && <Part name="Signed-in browsers" about="Who may use this hub to reach your servers."><Browsers /></Part>}
       <Part name="Keyboard"><dl className="keys">{shortcuts.map((s) => <div key={s.name}><dt>{s.name}</dt><dd><kbd>{shortcutText(s)}</kbd></dd></div>)}</dl></Part>
     </div>
   );
