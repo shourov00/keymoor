@@ -183,7 +183,7 @@ struct PaneView: View {
             Button { window.closePane(session.id) } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Close pane")
         }
         .foregroundStyle(ink.opacity(isActive ? 1 : 0.6))
-        .padding(.horizontal, 8).frame(height: 24).background((color ?? ink).opacity(isActive ? 0.24 : 0.1)).background(Color(hex: theme.background))
+        .padding(.horizontal, 10).frame(height: 28).background((color ?? ink).opacity(isActive ? 0.24 : 0.1)).background(Color(hex: theme.background))
         .draggable(TabDrag(pane: session.id))
         .dropDestination(for: TabDrag.self) { list, at in
             guard let d = list.first else { return false }

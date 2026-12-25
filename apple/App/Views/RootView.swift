@@ -104,7 +104,7 @@ struct TabStrip: View {
             }
             NewTabButton().labelStyle(.iconOnly).buttonStyle(.borderless)
         }
-        .padding(.horizontal, 12).padding(.bottom, 7).frame(maxWidth: .infinity, alignment: .leading).background(Look.panel).overlay(alignment: .bottom) { Look.line.frame(height: 1) }
+        .padding(.horizontal, 14).padding(.bottom, 9).frame(maxWidth: .infinity, alignment: .leading).background(Look.panel).overlay(alignment: .bottom) { Look.line.frame(height: 1) }
         .dropDestination(for: TabDrag.self) { list, _ in
             if let id = list.first?.tab { drop(id) }
             return true
@@ -188,13 +188,13 @@ private struct TabItem: View {
     var body: some View {
         let on = window.selected == tab.id
         let color = tab.terminal.flatMap { app.color(of: $0) }.map { Color(hex: $0) }
-        HStack(spacing: 7) {
-            TabPicture(tab: tab, size: tabHeight - 10)
+        HStack(spacing: 8) {
+            TabPicture(tab: tab, size: tabHeight - 12)
             TabMark(tab: tab, on: on)
             Text(tab.title.isEmpty ? "Terminal" : tab.title).lineLimit(1).frame(maxWidth: 180, alignment: .leading)
             CloseTab(tab: tab).opacity(on || over ? 1 : 0.4)
         }
-        .font(.callout).padding(.leading, 6).padding(.trailing, 7).frame(height: tabHeight)
+        .font(.callout).padding(.leading, 7).padding(.trailing, 9).frame(height: tabHeight)
         .foregroundStyle(on ? .primary : .secondary)
         .background(color.map { AnyShapeStyle($0.opacity(on ? 0.3 : over ? 0.18 : 0.09)) } ?? (on ? AnyShapeStyle(Look.hover) : over ? AnyShapeStyle(Look.raised) : AnyShapeStyle(.clear)), in: .rect(cornerRadius: 7))
         .contentShape(.rect).onTapGesture { window.select(tab.id) }.onHover { over = $0 }
@@ -203,7 +203,7 @@ private struct TabItem: View {
     }
 }
 #if os(macOS)
-private let tabHeight = 28.0
+private let tabHeight = 34.0
 #else
 private let tabHeight = 36.0
 #endif

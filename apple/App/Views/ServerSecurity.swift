@@ -72,7 +72,7 @@ struct FindingsList: View {
                     }
                     if let x = f.fix { Button(x.button) { fix(x) }.fixedSize().padding(.leading, size == .compact ? 18 : 0) }
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, Look.row)
             }
         }
     }
@@ -120,7 +120,7 @@ private struct SecurityView: View {
         watching
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 12) { people(f).frame(minWidth: 420); keptOut(f).frame(minWidth: 320) }
-            VStack(spacing: 12) { people(f); keptOut(f) }
+            VStack(spacing: Look.gap) { people(f); keptOut(f) }
         }
         WazuhBox(server: server, agent: look.wazuh, change: change)
         if !fine.isEmpty { Box("What Is Fine") { FindingsList(list: fine.map(found)) } }
@@ -161,7 +161,7 @@ private struct SecurityView: View {
     }
     private func people(_ f: SecurityFacts) -> some View {
         Box("Who Can Get In") {
-            Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 10) {
+            Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: Look.row) {
                 GridRow { Text("User"); Text("Rights"); Text("Keys That May Log In") }.font(.caption).foregroundStyle(Look.textFaint)
                 ForEach(f.accounts, id: \.name) { a in
                     let keys = f.keys.filter { $0.user == a.name }
@@ -189,7 +189,7 @@ private struct SecurityView: View {
         let guessers = (tries?.addresses ?? []).filter { !blocked.contains($0.name) && $0.name != f.from }.prefix(5)
         return Box("Kept Out") {
             if !f.blocked.isEmpty {
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: Look.row) {
                     ForEach(Array(f.blocked.enumerated()), id: \.offset) { _, b in
                         GridRow {
                             Text(b.address).font(.callout.monospaced()).textSelection(.enabled)
@@ -201,7 +201,7 @@ private struct SecurityView: View {
             }
             if !guessers.isEmpty {
                 Text("Guessed passwords most often today").font(.caption).foregroundStyle(Look.textFaint)
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: Look.row) {
                     ForEach(Array(guessers), id: \.name) { g in
                         GridRow {
                             Text(g.name).font(.callout.monospaced()).textSelection(.enabled)
@@ -243,7 +243,7 @@ private struct WazuhBox: View {
             } else if !agent.known {
                 words("The Wazuh agent is on this server. Only an administrator can see how it is doing.")
             } else {
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: Look.row) {
                     GridRow { Text("Reports to").foregroundStyle(Look.textFaint); Text(agent.manager).font(.callout.monospaced()).textSelection(.enabled) }
                     GridRow { Text("Last answer").foregroundStyle(Look.textFaint); Text(agent.heard.isEmpty ? "None so far" : agent.heard) }
                     GridRow { Text("Version").foregroundStyle(Look.textFaint); Text(agent.version) }
@@ -332,7 +332,7 @@ struct WatchedSecurity: View {
                         if !open.isEmpty { FindingsList(list: open.map { .init(id: $0.id, tone: Tone(level: $0.level), title: $0.title, text: $0.text) }) }
                     } extra: { Text(seen.failedWeek == 0 ? "No wrong logins in 7 days" : "\(Words.count(seen.failedDay, "wrong login")) in 24 hours, \(seen.failedWeek.formatted()) in 7 days") }
                     Box("What Changed") {
-                        Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 8) {
+                        Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: Look.row) {
                             ForEach(Array(seen.events.enumerated()), id: \.offset) { _, e in
                                 GridRow {
                                     Text(Date(timeIntervalSince1970: e.at).formatted(date: .abbreviated, time: .shortened)).foregroundStyle(Look.textSoft).fixedSize()

@@ -28,9 +28,9 @@ struct HostsView: View {
         let hosts = lib.hosts(in: group, search: search, tags: tags, sort: app.preferences.hostSort)
         let groups = search.isEmpty && tags.isEmpty ? lib.subgroups(of: group) : []
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Look.gap) {
                 if app.preferences.showTags, !lib.tags.isEmpty { tagBar }
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Look.gap) {
                     if lib.hosts.isEmpty, lib.groups.isEmpty, search.isEmpty { welcome } else {
                         if search.isEmpty, tags.isEmpty, group == nil { recent }
                         if !groups.isEmpty { title("Groups", groups.count); layout { ForEach(groups) { groupCard($0) } } }
@@ -39,9 +39,9 @@ struct HostsView: View {
                     }
                     if !nearby.found.isEmpty, group == nil { title("In Your Network"); layout { ForEach(nearby.found) { nearbyCard($0) } } }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Look.side)
             }
-            .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if selecting { selectionBar } }
         .navigationTitle(lib.group(group)?.value.label ?? "Hosts")
@@ -85,7 +85,7 @@ struct HostsView: View {
         Heading(t, count)
     }
     @ViewBuilder private func layout<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        if app.preferences.hostLayout == .grid { LazyVGrid(columns: [.init(.adaptive(minimum: 240), spacing: 10)], spacing: 10, content: c) } else { LazyVStack(spacing: 6, content: c) }
+        if app.preferences.hostLayout == .grid { LazyVGrid(columns: [.init(.adaptive(minimum: app.preferences.compact ? 240 : Look.card), spacing: Look.gap)], spacing: Look.gap, content: c) } else { LazyVStack(spacing: Look.gap * 0.6, content: c) }
     }
     @ViewBuilder private var options: some View {
         @Bindable var app = app
@@ -143,7 +143,7 @@ struct HostsView: View {
                         .buttonStyle(.plain).contextMenu { Button("Remove Tag Everywhere…", role: .destructive) { deletedTag = t } }
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Look.side)
         }
     }
     private var welcome: some View {
@@ -166,7 +166,7 @@ struct HostsView: View {
         if app.library.hosts.count > 6, !list.isEmpty { title("Recent"); layout { ForEach(list) { hostCard($0) } } }
     }
     private func card<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        HStack(spacing: 12, content: c).padding(app.preferences.compact ? 8 : 12).frame(maxWidth: .infinity, alignment: .leading).pressCard()
+        HStack(spacing: 14, content: c).padding(app.preferences.compact ? 8 : Look.gap).frame(maxWidth: .infinity, alignment: .leading).pressCard()
     }
     private func hostCard(_ h: HostEntry) -> some View {
         let live = window.app.sessions.contains { $0.hostId == h.id && $0.state == .connected }
@@ -186,8 +186,11 @@ struct HostsView: View {
             Spacer(minLength: 0)
             if app.preferences.hostLayout == .list, app.preferences.showTags { ForEach(h.value.tags.prefix(4), id: \.self) { TagLabel(text: $0) } }
             if !selecting {
-                FilesButton(host: h) { window.openFiles(host: h.id) }
-                CardMenu(name: h.value.title) { hostMenu(h) }
+                HStack(spacing: 2) {
+                    CardMenu(name: h.value.title) { hostMenu(h) }
+                    FilesButton(host: h) { window.openFiles(host: h.id) }
+                }
+                .padding(.trailing, -6)
             }
         }
         .onTapGesture { press(h) }
@@ -195,6 +198,7 @@ struct HostsView: View {
         .contextMenu { hostMenu(h) }
         .actsAsButton { press(h) }.accessibilityIdentifier("host-\(h.value.title)")
         .accessibilityAction(named: "Edit") { editedHost = h }
+        .accessibilityAction(named: "Browse Files") { window.openFiles(host: h.id) }
     }
     private func press(_ h: HostEntry) {
         if !selecting { window.openHost(h.id) } else if !selection.insert(h.id).inserted { selection.remove(h.id) }

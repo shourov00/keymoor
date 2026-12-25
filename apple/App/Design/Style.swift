@@ -12,7 +12,15 @@ extension Look {
     static let lineStrong = Color(nsColor: .tertiaryLabelColor)
     static let hover = Paper.hover
     static let field = Paper.field
-    static let cardRadius = 10.0
+    static let cardRadius = 12.0
+    static let icon = 40.0
+    /// Left and right of a page.
+    static let side = 28.0
+    static let gap = 14.0
+    /// The least a card needs.
+    static let card = 290.0
+    /// Between the rows of a table.
+    static let row = 13.0
     #else
     static let window = surface(Paper.window, phone: .systemBackground)
     static let panel = surface(Paper.panel, phone: .systemGroupedBackground)
@@ -22,12 +30,16 @@ extension Look {
     static let hover = surface(Paper.hover, phone: .tertiarySystemFill)
     static let field = surface(Paper.field, phone: .tertiarySystemFill)
     static let cardRadius = 14.0
+    static let icon = 34.0
+    static let side = 20.0
+    static let gap = 12.0
+    static let card = 240.0
+    static let row = 9.0
     private static func surface(_ own: Color, phone: UIColor) -> Color {
         let own = UIColor(own)
         return Color(uiColor: UIColor { $0.userInterfaceIdiom == .pad ? own.resolvedColor(with: $0) : phone.resolvedColor(with: $0) })
     }
     #endif
-    static let icon = 34.0
     static let text = Color.primary
     static let textSoft = Color.secondary
     static let textFaint = Color.secondary
@@ -50,6 +62,30 @@ extension RGB {
         return 0.2126 * part(red) + 0.7152 * part(green) + 0.0722 * part(blue)
     }
     func times(_ f: Double) -> Color { Color(.sRGB, red: Double(red) / 255 * f, green: Double(green) / 255 * f, blue: Double(blue) / 255 * f) }
+}
+#if os(macOS)
+/// The Mac's own sizes are made for dense tools: 13, 12 and 10 points. Here everything is a step larger.
+extension Font {
+    static let body = Font.system(size: 14)
+    static let callout = Font.system(size: 13)
+    static let subheadline = Font.system(size: 13)
+    static let caption = Font.system(size: 12)
+    static let caption2 = Font.system(size: 11)
+    static let headline = Font.system(size: 15, weight: .semibold)
+    static let title3 = Font.system(size: 18)
+    static let title2 = Font.system(size: 22)
+    static let title = Font.system(size: 26)
+}
+#endif
+extension View {
+    /// What a window or sheet hands down to everything in it.
+    func roomy() -> some View {
+        #if os(macOS)
+        font(.body).controlSize(.large).environment(\.defaultMinListRowHeight, 38)
+        #else
+        self
+        #endif
+    }
 }
 private struct OnAccentKey: EnvironmentKey { static let defaultValue = Look.onAccent }
 private struct FillKey: EnvironmentKey { static let defaultValue = Fill(color: Look.fill, ink: Look.onFill) }
@@ -105,12 +141,16 @@ extension ButtonBorderShape {
     #endif
 }
 #if os(macOS)
-private let fieldHeight = 28.0
+private let fieldHeight = 34.0
 private let tabSize = ControlSize.large
+private let boxPadding = 20.0
+private let tilePadding = 18.0
 #else
 private let fieldHeight = 36.0
 /// The large one is as high as a title on an iPad.
 private let tabSize = ControlSize.regular
+private let boxPadding = 16.0
+private let tilePadding = 14.0
 #endif
 
 enum Tone {
@@ -177,7 +217,7 @@ struct Box<Extra: View, Content: View>: View {
     let content: Content
     init(_ title: String, @ViewBuilder content: () -> Content, @ViewBuilder extra: () -> Extra) { (self.title, self.extra, self.content) = (title, extra(), content()) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Look.gap) {
             HStack(spacing: 10) {
                 Text(title).font(.headline).lineLimit(1).layoutPriority(1).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -185,7 +225,7 @@ struct Box<Extra: View, Content: View>: View {
             }
             content
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .topLeading).raised()
+        .padding(boxPadding).frame(maxWidth: .infinity, alignment: .topLeading).raised()
     }
 }
 extension Box where Extra == EmptyView {
@@ -219,20 +259,21 @@ struct Tile: View {
             }
             Text(value).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             if let meter { meter.accessibilityHidden(true) }
-            if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Look.textFaint).monospacedDigit().lineLimit(1) }
+            if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Look.textFaint).monospacedDigit().lineLimit(meter == nil ? 2 : 1).minimumScaleFactor(0.8) }
         }
-        .padding(14).frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading).raised()
+        .padding(tilePadding).frame(maxWidth: .infinity, minHeight: tilePadding * 2 + 84, alignment: .topLeading).raised()
         .accessibilityElement(children: .combine)
     }
 }
 struct Columns<Content: View>: View {
-    var least = 170.0
+    /// Five next to each other fit on a page of ordinary width.
+    var least = 142.0
     @ViewBuilder let content: Content
     @Environment(\.horizontalSizeClass) private var size
     var body: some View {
         // A phone is narrower than the wide columns.
         let columns: GridItem.Size = size == .compact && least > 320 ? .flexible() : .adaptive(minimum: least)
-        LazyVGrid(columns: [.init(columns, spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) { content }
+        LazyVGrid(columns: [.init(columns, spacing: Look.gap, alignment: .top)], alignment: .leading, spacing: Look.gap) { content }
     }
 }
 
@@ -244,7 +285,7 @@ struct PageTabs<T: Hashable>: View {
         // Six names next to each other are cut off on a phone. There they are buttons in a row that
         // can be pushed sideways: on the system's own control a push sideways chooses another one.
         ViewThatFits(in: .horizontal) {
-            picker.frame(maxWidth: 720).padding(.horizontal, 20)
+            picker.frame(maxWidth: 760).padding(.horizontal, Look.side)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
@@ -263,7 +304,7 @@ struct PageTabs<T: Hashable>: View {
                 .onChange(of: chosen, initial: true) { withAnimation { proxy.scrollTo(chosen, anchor: .center) } }
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
     }
 }
 struct FilterField: View {
@@ -297,7 +338,7 @@ struct KindMark: View {
 struct Page<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 16) { content }.padding(20).frame(maxWidth: 1400, alignment: .leading).frame(maxWidth: .infinity) }
+        ScrollView { VStack(alignment: .leading, spacing: Look.gap + 4) { content }.padding(.horizontal, Look.side).padding(.vertical, 20).frame(maxWidth: 1400, alignment: .leading).frame(maxWidth: .infinity) }
     }
 }
 struct Loading: View {

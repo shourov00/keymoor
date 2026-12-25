@@ -9,7 +9,7 @@ The first public version, a beta. For Macs with macOS 26 or later, Apple silicon
 What is in it:
 
 - Terminals over SSH, Mosh, Telnet, serial and on this Mac, in tabs and split panes.
-- SFTP in two panes, with its own page in the sidebar and a folder button on every host.
+- SFTP in two panes with sortable columns, on a page of its own in the sidebar and by a folder button on every host.
 - Port forwarding, jump hosts, proxies, snippets, session logs.
 - A dashboard for Linux servers, with logs, web traffic, logins, services and a security page that fixes what it finds.
 - A monitor that runs on a server of yours and writes to you when something goes down or changes.

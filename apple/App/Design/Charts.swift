@@ -86,7 +86,9 @@ struct TimeChart: View {
         }
         .chartXScale(domain: first...last)
         .chartYScale(domain: 0...top)
-        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisValueLabel().foregroundStyle(Look.textFaint) } }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { _ in AxisValueLabel(collisionResolution: .greedy(minimumSpacing: 16)).font(.caption2).foregroundStyle(Look.textFaint) } }
+        // The last time would run over the edge of the card.
+        .chartPlotStyle { $0.padding(.trailing, 24) }
         .chartYAxis {
             AxisMarks(position: .leading, values: ticks) { v in
                 AxisGridLine().foregroundStyle(Look.line)
