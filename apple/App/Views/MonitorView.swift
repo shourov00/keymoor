@@ -304,7 +304,7 @@ private struct MonitorDetail: View {
     private func incidents(_ h: MonitorHistory) -> some View {
         Box("What Happened") {
             if h.incidents.isEmpty { Text("Nothing went wrong so far.").foregroundStyle(Look.textFaint) } else {
-                Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 8) {
+                Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: Look.row) {
                     ForEach(Array(h.incidents.enumerated()), id: \.offset) { _, i in
                         GridRow {
                             Text(Date(timeIntervalSince1970: i.began).formatted(date: .abbreviated, time: .shortened)).foregroundStyle(Look.textSoft).fixedSize()

@@ -38,32 +38,32 @@ private struct WhoseFiles: View {
         let lib = app.library
         let all = search.isEmpty ? lib.hosts.filter { !lib.hiddenVaults.contains($0.vaultId) }.sorted { $0.value.title.localizedStandardCompare($1.value.title) == .orderedAscending } : lib.hosts(in: nil, search: search)
         let hosts = all.filter { [nil, .ssh, .mosh].contains($0.value.settings.protocol) }
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Choose a Server").font(.headline)
                 Text("Its files open here. Drag them across to copy.").font(.callout).foregroundStyle(Look.textSoft)
             }
             if app.library.hosts.count > 6 { FilterField(prompt: "Find a host", text: $search) }
             ScrollView {
-                LazyVStack(spacing: 6) {
+                LazyVStack(spacing: 10) {
                     ForEach(hosts) { h in
-                        HStack(spacing: 12) {
-                            HostIcon(host: h.value, size: 30)
-                            VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 14) {
+                            HostIcon(host: h.value)
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(h.value.title).fontWeight(.medium).lineLimit(1)
                                 Text(h.value.address).font(.callout).foregroundStyle(Look.textSoft).lineLimit(1)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Look.textFaint)
                         }
-                        .padding(10).pressCard()
+                        .padding(Look.gap).pressCard()
                         .onTapGesture { pane.switchTo(host: h.id) }.actsAsButton { pane.switchTo(host: h.id) }.accessibilityIdentifier("files-\(h.value.title)")
                     }
                 }
             }
             if hosts.isEmpty { Text(app.library.hosts.isEmpty ? "Add a host first, on the Hosts page." : "No host fits.").foregroundStyle(Look.textSoft) }
         }
-        .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -91,6 +91,7 @@ struct FilePaneView: View {
     @State private var picksUpload = false
     @State private var picksFolder = false
     @State private var target = false
+    @State private var width = 0.0
     private enum NameKind { case folder, file }
 
     var body: some View {
@@ -99,6 +100,7 @@ struct FilePaneView: View {
             if pane.asksWhose { WhoseFiles(pane: pane) } else if let e = pane.error { problem(e) } else if !pane.isOpen { opening } else { list }
             if !pane.selected.isEmpty { bottom }
         }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         .overlay { if target { DropHint(text: "Copy into this folder") } }
         .overlay { if let q = app.prompts.question(for: pane.id) { QuestionCard(question: q).id(q.id) } }
         .dropDestination(for: FileDrag.self) { l, _ in l.reduce(false) { drop($1, into: pane.path) || $0 } } isTargeted: { target = $0 }
@@ -149,8 +151,8 @@ struct FilePaneView: View {
     private var other: FilePane { pane === tab.right ? tab.left : tab.right }
 
     private var top: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
                 if !narrow {
                     Menu {
                         Button("This Device") { pane.switchTo(host: nil) }
@@ -158,7 +160,7 @@ struct FilePaneView: View {
                     } label: { Label(pane.title + (pane.asRoot ? " (root)" : ""), systemImage: pane.isLocal ? (isMac ? "laptopcomputer" : "ipad") : "server.rack").lineLimit(1) }.fixedSize()
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 6) { Image(systemName: "line.3.horizontal.decrease").foregroundStyle(Look.textFaint); TextField("Filter", text: $pane.filter).textFieldStyle(.plain).plainTyping() }.fieldBox().frame(maxWidth: 180)
+                HStack(spacing: 6) { Image(systemName: "line.3.horizontal.decrease").foregroundStyle(Look.textFaint); TextField("Filter", text: $pane.filter).textFieldStyle(.plain).plainTyping() }.fieldBox().frame(maxWidth: 220)
                 Menu {
                     Button("New Folder…") { name = ""; asksName = .folder }
                     Button("New File…") { name = ""; asksName = .file }
@@ -171,7 +173,7 @@ struct FilePaneView: View {
                     if let h = pane.hostId { Divider(); Button(pane.asRoot ? "Reopen as Normal User" : "Reopen as root (sudo)") { pane.switchTo(host: h, asRoot: !pane.asRoot) } }
                 } label: { Image(systemName: "ellipsis.circle") }.iconMenu().accessibilityLabel("More")
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 Button { pane.goBack() } label: { Image(systemName: "chevron.left") }.disabled(pane.history.isEmpty).accessibilityLabel("Back")
                 Button { pane.goUp() } label: { Image(systemName: "arrow.up") }.disabled(pane.parent == nil).accessibilityLabel("Folder above")
                 TextField("Folder", text: $address).textFieldStyle(.plain).plainTyping().onSubmit { pane.open(address) }.fieldBox()
@@ -180,7 +182,31 @@ struct FilePaneView: View {
             }
             .buttonStyle(.borderless)
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+    }
+    private var showsDate: Bool { !narrow && width > 400 }
+    private var showsRights: Bool { !narrow && width > 680 }
+    /// Next to another half the names need the room more than the time does.
+    private var showsTime: Bool { width > 560 }
+    private var dateWidth: Double { showsTime ? 158 : 92 }
+    private var columns: some View {
+        HStack(spacing: 14) {
+            column("Name", .name).frame(maxWidth: .infinity, alignment: .leading)
+            if showsRights { Text("Rights").frame(width: 92, alignment: .leading) }
+            if showsDate { column("Changed", .modified).frame(width: dateWidth, alignment: .leading) }
+            column("Size", .size).frame(width: 66, alignment: .trailing)
+        }
+        .font(.caption.weight(.medium)).foregroundStyle(Look.textFaint).padding(.horizontal, 10).frame(height: 34)
+    }
+    private func column(_ title: String, _ sort: FileSort) -> some View {
+        Button { if pane.sort == sort { pane.ascending.toggle() } else { (pane.sort, pane.ascending) = (sort, sort == .name) } } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                if pane.sort == sort { Image(systemName: pane.ascending ? "chevron.up" : "chevron.down").imageScale(.small) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityHint("Sorts by it")
     }
     private func problem(_ e: String) -> some View {
         ContentUnavailableView { Label("Not Possible", systemImage: "exclamationmark.triangle") } description: { Text(e) } actions: { Button("Try Again") { pane.reload() }; Button("Start Folder") { pane.open(nil) } }.frame(maxHeight: .infinity)
@@ -189,6 +215,12 @@ struct FilePaneView: View {
         VStack(spacing: 8) { ProgressView(); ForEach(Array(pane.steps.suffix(4).enumerated()), id: \.offset) { _, s in Text(s).font(.callout).foregroundStyle(.secondary) } }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     private var list: some View {
+        VStack(spacing: 0) {
+            if !narrow, width > 400 { columns; Divider() }
+            files
+        }
+    }
+    private var files: some View {
         List(selection: $pane.selection) {
             ForEach(pane.shown, id: \.path) { e in
                 row(e).tag(e.path)
@@ -202,15 +234,20 @@ struct FilePaneView: View {
         .refreshable { pane.reload() }
     }
     private func row(_ e: FileEntry) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: e.isFolder ? "folder.fill" : symbol(e)).foregroundStyle(e.isFolder ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(width: 20)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(e.name).lineLimit(1)
-                if let l = e.linkTarget { Text("→ " + l).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+        let changed = e.modified.map { Date(timeIntervalSince1970: Double($0)).formatted(date: .abbreviated, time: showsTime || !showsDate ? .shortened : .omitted) } ?? ""
+        return HStack(spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: e.isFolder ? "folder.fill" : symbol(e)).foregroundStyle(e.isFolder ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(e.name).lineLimit(1).truncationMode(.middle)
+                    if let l = e.linkTarget { Text("→ " + l).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+                    else if !narrow, !showsDate, !changed.isEmpty { Text(changed).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                }
             }
-            Spacer(minLength: 4)
-            if !narrow { Text(e.permissions).font(.caption.monospaced()).foregroundStyle(.tertiary); Text(e.modified.map { Date(timeIntervalSince1970: Double($0)).formatted(date: .numeric, time: .shortened) } ?? "").font(.caption).foregroundStyle(.secondary) }
-            Text(e.isFolder ? "" : e.size.bytes).font(.caption).foregroundStyle(.secondary).frame(minWidth: 60, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if showsRights { Text(e.permissions).font(.caption.monospaced()).foregroundStyle(.tertiary).lineLimit(1).frame(width: 92, alignment: .leading) }
+            if showsDate { Text(changed).font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).frame(width: dateWidth, alignment: .leading) }
+            Text(e.isFolder ? "–" : e.size.bytes).font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).frame(width: 66, alignment: .trailing)
         }
         .contentShape(.rect)
         #if os(iOS)
@@ -259,7 +296,7 @@ struct FilePaneView: View {
             Button { deleting = l } label: { Image(systemName: "trash") }.accessibilityLabel("Delete")
             Button("Done") { pane.selection = [] }
         }
-        .controlSize(.small).padding(8).background(.bar)
+        .controlSize(.regular).padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
     }
     private func drop(_ d: FileDrag, into folder: String) -> Bool {
         guard let from = [tab.left, tab.right].first(where: { $0.id == d.pane }) else { return false }

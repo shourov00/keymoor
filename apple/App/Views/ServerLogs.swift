@@ -60,7 +60,7 @@ struct LogPage: View {
                     if p.incomplete { AsRoot(server, "This user cannot read every log on this server.") }
                     LogView(server: server, source: source) { picker(source, list) }.id("\(source) \(server.isRoot)")
                 }
-                .padding(.horizontal, 20).padding(.vertical, 14)
+                .padding(.horizontal, Look.side).padding(.vertical, 14)
             } else { Nothing(title: "No Logs Found", symbol: "text.book.closed", text: "", button: "Read a File…") { asks = true } }
         }
         .alert("Read Another File", isPresented: $asks) {
@@ -329,7 +329,7 @@ private struct Pages: View {
     var body: some View {
         Box(title) {
             if list.isEmpty { Text(empty).foregroundStyle(Look.textFaint) } else {
-                Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 7) {
+                Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: Look.row) {
                     GridRow { Text("Page").gridColumnAlignment(.leading); ForEach(columns, id: \.self) { Text($0) } }.font(.caption).foregroundStyle(Look.textFaint)
                     ForEach(all ? list : Array(list.prefix(10)), id: \.path) { p in
                         GridRow {
@@ -371,7 +371,7 @@ struct LoginPage: View {
                     Box("Who Logged In") {
                         if r.logins.isEmpty { Text("Nobody in this time.").foregroundStyle(Look.textFaint) } else {
                             ScrollView {
-                                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
+                                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: Look.row) {
                                     GridRow { Text("Name"); Text("From"); Text("With"); Text("When") }.font(.caption).foregroundStyle(Look.textFaint)
                                     ForEach(Array(r.logins.enumerated()), id: \.offset) { _, l in
                                         GridRow {

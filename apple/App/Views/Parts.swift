@@ -14,14 +14,14 @@ struct SheetFrame<Content: View>: View {
     var confirm: Act?
     @ViewBuilder let content: Content
     var body: some View {
-        framed.overlay(alignment: .bottom) { Messages() }
+        framed.overlay(alignment: .bottom) { Messages() }.roomy()
     }
     #if os(macOS)
     // The sheet of a navigation stack indents its title, and rules off its buttons with a bright line.
     private var framed: some View {
         VStack(spacing: 0) {
             Text(title).font(.title3.weight(.semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 6).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 8).frame(maxWidth: .infinity, alignment: .leading)
             content.scrollContentBackground(.hidden).frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack(spacing: 8) {
@@ -30,7 +30,7 @@ struct SheetFrame<Content: View>: View {
                 if let also { Button(also.title, action: also.run).disabled(!also.isEnabled) }
                 if let confirm { button(confirm, confirm.key).buttonStyle(.primary) }
             }
-            .padding(.horizontal, 20).padding(.vertical, 12)
+            .padding(.horizontal, 24).padding(.vertical, 16)
         }
     }
     private func button(_ a: Act, _ key: KeyboardShortcut) -> some View { Button(a.title, action: a.run).keyboardShortcut(key).disabled(!a.isEnabled) }
@@ -64,8 +64,8 @@ struct Editor<Content: View>: View {
     let title: String
     var save = "Save"
     var canSave = true
-    var width = 520.0
-    var height = 560.0
+    var width = 580.0
+    var height = 640.0
     var also: SheetFrame<GroupedForm<Content>>.Act?
     /// Returns false to stay open.
     let action: () -> Bool
@@ -84,8 +84,8 @@ struct Editor<Content: View>: View {
 
 struct Panel<Content: View>: View {
     let title: String
-    var width = 560.0
-    var height = 560.0
+    var width = 620.0
+    var height = 640.0
     var close = "Done"
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
@@ -376,7 +376,7 @@ struct FilesButton: View {
     @Environment(\.horizontalSizeClass) private var size
     var body: some View {
         if size != .compact, [nil, .ssh, .mosh].contains(host.value.settings.protocol) {
-            Button(action: press) { Image(systemName: "folder").foregroundStyle(isOver ? Look.text : Look.textFaint).frame(width: 26, height: 26).contentShape(.rect) }
+            Button(action: press) { Image(systemName: "folder").foregroundStyle(isOver ? Look.text : Look.textFaint).frame(width: 22, height: 28).contentShape(.rect) }
                 .buttonStyle(.plain).help("Browse files (SFTP)").accessibilityLabel("Files of \(host.value.title)")
         }
     }
@@ -418,14 +418,14 @@ struct ItemCard<Mark: View, Extra: View, Items: View>: View {
             CardMenu(name: title) { items }
             extra
         }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading).pressCard()
+        .padding(Look.gap).frame(maxWidth: .infinity, alignment: .leading).pressCard()
         .onTapGesture(perform: press).contextMenu { items }
     }
 }
 struct Cards<Content: View>: View {
-    var least = 250.0
+    var least = Look.card
     @ViewBuilder let content: Content
-    var body: some View { LazyVGrid(columns: [.init(.adaptive(minimum: least), spacing: 10)], spacing: 10) { content } }
+    var body: some View { LazyVGrid(columns: [.init(.adaptive(minimum: least), spacing: Look.gap)], spacing: Look.gap) { content } }
 }
 struct Heading<Extra: View>: View {
     let title: String
@@ -442,7 +442,7 @@ struct Heading<Extra: View>: View {
             Spacer(minLength: 0)
             extra
         }
-        .frame(minHeight: 24).padding(.top, 8)
+        .frame(minHeight: 26).padding(.top, 10)
     }
 }
 extension Heading where Extra == EmptyView {

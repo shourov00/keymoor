@@ -271,7 +271,7 @@ private struct Overview: View {
             } extra: { Text("\(s.cores.count)") }
             if let f = server.facts {
                 Box("About") {
-                    Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 7) {
+                    Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: Look.row) {
                         ForEach(facts(f, s), id: \.0) { k, v in GridRow { Text(k).foregroundStyle(Look.textFaint); Text(v).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) } }
                     }
                     .font(.callout)
@@ -306,7 +306,7 @@ private struct Processes: View {
             .sorted { byMemory || $0.cpu == $1.cpu ? $0.memory > $1.memory : $0.cpu > $1.cpu }.prefix(25)
         Box("Processes") {
             HStack { FilterField(prompt: "Filter processes", text: $search); Picker("Sort by", selection: $byMemory) { Text("Processor").tag(false); Text("Memory").tag(true) }.pickerStyle(.segmented).labelsHidden().fixedSize() }
-            Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 8) {
+            Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: Look.row) {
                 GridRow { Text("Name").gridColumnAlignment(.leading); Text("User").gridColumnAlignment(.leading); Text("CPU"); Text("Memory"); Text("Running"); Color.clear.frame(width: 1, height: 1) }.font(.caption).foregroundStyle(Look.textFaint)
                 ForEach(shown, id: \.pid) { p in
                     GridRow {

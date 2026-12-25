@@ -51,8 +51,8 @@ private struct Sidebar: View {
     var body: some View {
         let shown = app.shownSections
         ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                search.padding(.bottom, 10)
+            VStack(alignment: .leading, spacing: 3) {
+                search.padding(.bottom, 12)
                 ForEach(parts, id: \.name) { part in
                     let list = part.sections.filter(shown.contains)
                     if !list.isEmpty, !part.name.isEmpty { heading(part.name) }
@@ -69,14 +69,14 @@ private struct Sidebar: View {
                     ForEach(window.tabs) { t in SideRow(isOn: window.selected == t.id) { window.select(t.id) } content: { TabRow(tab: t) } }
                 }
             }
-            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 10)
+            .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 12)
         }
         .scrollBounceBehavior(.basedOnSize)
         #if os(macOS)
         .focusable().focusEffectDisabled().onMoveCommand { step($0, shown) }
         .toolbar(removing: .sidebarToggle)
         #endif
-        .navigationSplitViewColumnWidth(min: 200, ideal: 226, max: 320)
+        .navigationSplitViewColumnWidth(min: 220, ideal: 256, max: 340)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: 4) {
                 SideRow(isOn: false) { window.showsSettings = true } content: { SideLabel(title: "Settings", symbol: "gearshape") }.accessibilityIdentifier("settings")
@@ -87,7 +87,7 @@ private struct Sidebar: View {
         .background(Look.window, ignoresSafeAreaEdges: .all)
         .ignoresSafeArea(.keyboard)
     }
-    private func heading(_ t: String) -> some View { Text(t).font(.caption.weight(.medium)).foregroundStyle(Look.textFaint).padding(.leading, 10).padding(.top, 16).padding(.bottom, 4).accessibilityAddTraits(.isHeader) }
+    private func heading(_ t: String) -> some View { Text(t).font(.caption.weight(.medium)).foregroundStyle(Look.textFaint).padding(.leading, 12).padding(.top, 20).padding(.bottom, 6).accessibilityAddTraits(.isHeader) }
     private var search: some View {
         Button { window.showsPalette = true } label: {
             HStack(spacing: 8) {
@@ -111,8 +111,8 @@ struct SideLabel: View {
     let title: String
     let symbol: String
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).foregroundStyle(Look.textSoft).frame(width: 20)
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(Look.textSoft).frame(width: 22)
             Text(title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -124,14 +124,14 @@ struct SideRow<Content: View>: View {
     @State private var isOver = false
     var body: some View {
         HStack(spacing: 8) { content }
-            .fontWeight(isOn ? .medium : .regular).padding(.horizontal, 10).frame(minHeight: sideRowHeight)
+            .fontWeight(isOn ? .medium : .regular).padding(.horizontal, 12).frame(minHeight: sideRowHeight)
             .background(isOn ? AnyShapeStyle(Look.hover) : isOver ? AnyShapeStyle(Look.hover.opacity(0.5)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
             .contentShape(.rect(cornerRadius: 8)).onTapGesture(perform: press).onHover { isOver = $0 }
             .actsAsButton(press).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 #if os(macOS)
-private let sideRowHeight = 30.0
+private let sideRowHeight = 36.0
 #else
 private let sideRowHeight = 44.0
 #endif
@@ -183,7 +183,7 @@ private struct BarStyle: ButtonStyle {
         @State private var isOver = false
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: barHeight * 0.26, style: .continuous)
-            label.font(.body.weight(.medium)).lineLimit(1).padding(.horizontal, 10).frame(minWidth: barHeight + 4, minHeight: barHeight, maxHeight: barHeight)
+            label.font(.body.weight(.medium)).lineLimit(1).padding(.horizontal, 12).frame(minWidth: barHeight + 4, minHeight: barHeight, maxHeight: barHeight)
                 .foregroundStyle(isMain ? fill.ink : Look.text)
                 .background(isMain ? fill.color : isOver ? Look.hover : Look.raised, in: shape)
                 .overlay { shape.fill(.black.opacity(isPressed ? 0.16 : isMain && isOver ? 0.08 : 0)).allowsHitTesting(false) }
@@ -193,7 +193,7 @@ private struct BarStyle: ButtonStyle {
     }
 }
 #if os(macOS)
-private let barHeight = 28.0
+private let barHeight = 34.0
 #else
 private let barHeight = 36.0
 #endif
@@ -208,7 +208,7 @@ private struct Searches: ViewModifier {
         wide(content)
         #endif
     }
-    private func wide(_ content: Content) -> some View { content.toolbar { BarItem { FilterField(prompt: "Filter", text: $text).frame(width: 180) } } }
+    private func wide(_ content: Content) -> some View { content.toolbar { BarItem { FilterField(prompt: "Filter", text: $text).frame(width: 220) } } }
 }
 
 #if os(iOS)

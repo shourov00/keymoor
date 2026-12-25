@@ -15,12 +15,12 @@ struct MainApp: App {
             WindowRoot(launcher: launcher)
         }
         #if os(macOS)
-        .defaultSize(width: 1180, height: 760)
+        .defaultSize(width: 1320, height: 860)
         #endif
         .commands { AppCommands(launcher: launcher) }
         #if os(macOS)
         Settings {
-            if let app = launcher.app { SettingsView().environment(app).accented(app.preferences).chosenAppearance(app.preferences).frame(width: 860, height: 700) }
+            if let app = launcher.app { SettingsView().environment(app).accented(app.preferences).chosenAppearance(app.preferences).roomy().frame(width: 940, height: 760) }
         }
         MenuBarExtra("\(Product.name) tunnels", systemImage: "arrow.left.arrow.right", isInserted: .constant((launcher.app?.tunnels.running.isEmpty) == false)) {
             if let app = launcher.app { TunnelMenu().environment(app) }
@@ -186,7 +186,7 @@ struct WindowRoot: View {
     var body: some View {
         ZStack {
             if let app = launcher.app, let window {
-                RootView().environment(app).environment(window)
+                RootView().roomy().environment(app).environment(window)
             } else if let p = launcher.problem {
                 ContentUnavailableView {
                     Label("Your Data Is Locked", systemImage: "lock.trianglebadge.exclamationmark")

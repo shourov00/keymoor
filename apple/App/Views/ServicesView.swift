@@ -61,14 +61,14 @@ private struct InventoryView: View {
         }
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 12) { servicesBox(services).frame(minWidth: 400); portsBox(ports).frame(minWidth: 400) }
-            VStack(spacing: 12) { servicesBox(services); portsBox(ports) }
+            VStack(spacing: Look.gap) { servicesBox(services); portsBox(ports) }
         }
     }
     private func servicesBox(_ services: [Service]) -> some View {
         Box("Services") {
             if !data.hasServices { Text("This server does not use systemd, so its services cannot be listed.").foregroundStyle(Look.textFaint) } else if services.isEmpty { Text(only == .failed ? "No service has failed." : "Nothing matches.").foregroundStyle(Look.textFaint) } else {
                 // Only the rows on the screen exist. With a menu for each of 170 services at once the Mac app stopped answering.
-                LazyVStack(alignment: .leading, spacing: 9) {
+                LazyVStack(alignment: .leading, spacing: Look.row) {
                     HStack(spacing: 14) {
                         Text("Name").frame(maxWidth: .infinity, alignment: .leading)
                         Text("State").frame(width: stateWidth, alignment: .leading)
@@ -113,7 +113,7 @@ private struct InventoryView: View {
     }
     private func fits(_ t: String) -> Bool { search.isEmpty || t.localizedCaseInsensitiveContains(search) }
     private func short(_ n: String) -> String { n.hasSuffix(".service") ? String(n.dropLast(8)) : n }
-    private func table<C: View>(@ViewBuilder _ rows: () -> C) -> some View { Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 9, content: rows).font(.callout).monospacedDigit() }
+    private func table<C: View>(@ViewBuilder _ rows: () -> C) -> some View { Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: Look.row, content: rows).font(.callout).monospacedDigit() }
     private func two(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 1) { Text(a).lineLimit(1); if !b.isEmpty { Text(b).font(.caption).foregroundStyle(Look.textFaint).lineLimit(1) } }.frame(maxWidth: .infinity, alignment: .leading).help(b)
     }

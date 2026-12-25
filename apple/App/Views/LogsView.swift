@@ -77,7 +77,7 @@ struct LogsView: View {
     }
     private var head: some View {
         LogColumns(date: { title("Date", .date) }, device: { title("Device", .device) }, host: { title("Host", .host) }, saved: { title("Saved", .saved) }, more: {})
-            .padding(.vertical, 8).background(Look.hover.opacity(0.5))
+            .padding(.vertical, Look.row).background(Look.hover.opacity(0.5))
     }
     private func title(_ t: String, _ o: Order) -> some View {
         Button { if order == o { upward.toggle() } else { (order, upward) = (o, false) } } label: {
@@ -197,7 +197,7 @@ private struct LogRow<Items: View>: View {
         } more: {
             CardMenu(name: v.title) { items }
         }
-        .padding(.vertical, 8).environment(\.isOverCard, isOver).background(isOver ? Look.hover : .clear).contentShape(.rect).hoverEffectOnPad()
+        .padding(.vertical, Look.row).environment(\.isOverCard, isOver).background(isOver ? Look.hover : .clear).contentShape(.rect).hoverEffectOnPad()
         #if os(macOS)
         .onHover { isOver = $0 }
         #endif
@@ -256,7 +256,7 @@ struct SessionLogView: View {
                 Text(([v.deviceTitle, v.way].filter { !$0.isEmpty } + (v.comment.isEmpty ? [] : [v.comment])).joined(separator: " · ")).foregroundStyle(Look.textSoft)
                 Spacer(minLength: 0)
             }
-            .font(.callout).lineLimit(1).padding(.horizontal, 16).padding(.vertical, 8)
+            .font(.callout).lineLimit(1).padding(.horizontal, 16).padding(.vertical, Look.row)
             Divider()
             if let problem { Nothing(title: "Cannot Be Shown", symbol: "text.page.slash", text: problem) } else { screen }
         }
