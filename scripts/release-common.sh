@@ -13,11 +13,13 @@ build_page() {
 nothing_private() {
   local own
   while read -r own; do
+    # The app still knows its old name, to read old exports.
+    [ "$own" = kodescape-shell ] && continue
     grep -qF -- "$own" apple/Config/Product.xcconfig && continue
     if grep -rqF -- "$own" "$1"; then echo "something of yours is in $1: ${own:0:12}…" >&2; exit 1; fi
   done < <(echo "$HOME"; [ ! -f apple/Config/Local.xcconfig ] || sed -nE 's/^[A-Z_]+ = (.{8,})$/\1/p' apple/Config/Local.xcconfig)
 }
 
 sums() {
-  (cd build/release && shasum -a 256 [Kk]odescape-* >SHA256SUMS && cat SHA256SUMS)
+  (cd build/release && shasum -a 256 [Kk]eymoor* >SHA256SUMS && cat SHA256SUMS)
 }

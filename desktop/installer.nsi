@@ -3,9 +3,9 @@ Target amd64-unicode
 !include FileFunc.nsh
 !include LogicLib.nsh
 
-!define NAME "Kodescape Shell"
+!define NAME "Keymoor"
 !define EXE "${NAME}.exe"
-!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\KodescapeShell"
+!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\Keymoor"
 !define WEBVIEW "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 Name "${NAME}"
@@ -13,7 +13,7 @@ OutFile "${OUT}"
 ; For this user only, so that nobody needs an administrator.
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\${NAME}"
-InstallDirRegKey HKCU "Software\KodescapeShell" "Folder"
+InstallDirRegKey HKCU "Software\Keymoor" "Folder"
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 BrandingText "${NAME} ${VERSION}"
@@ -73,12 +73,12 @@ Section "${NAME}" Main
   File /r "${APP}/web"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${EXE}"
-  WriteRegStr HKCU "Software\KodescapeShell" "Folder" "$INSTDIR"
+  WriteRegStr HKCU "Software\Keymoor" "Folder" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "${NAME}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UNINSTALL}" "Publisher" "Fazley Rabbi"
-  WriteRegStr HKCU "${UNINSTALL}" "URLInfoAbout" "https://github.com/shourov00/kodescape-shell"
+  WriteRegStr HKCU "${UNINSTALL}" "URLInfoAbout" "https://github.com/shourov00/keymoor"
   WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
@@ -120,7 +120,7 @@ Section "un.${NAME}" UnMain
   RMDir /r "$INSTDIR\web"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTALL}"
-  DeleteRegKey HKCU "Software\KodescapeShell"
+  DeleteRegKey HKCU "Software\Keymoor"
 SectionEnd
 
 Section /o "un.Your hosts, keys and settings on this computer" UnData

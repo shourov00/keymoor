@@ -51,7 +51,9 @@ scripts/release-windows.sh             # the setup for Windows, 64-bit
 scripts/release-linux.sh arm64 amd64   # .deb, .rpm and .tar.gz for each
 ```
 
-While working on it, `cd desktop && KODESCAPE_WEB=../web/dist cargo run` starts the app with the page that `npm run build` made in `web/`.
+The icons of all apps come from `web/public/icon.svg`: change it, then run `node scripts/icons.mjs` in `web/`.
+
+While working on it, `cd desktop && KEYMOOR_WEB=../web/dist cargo run` starts the app with the page that `npm run build` made in `web/`.
 
 ## Android
 
@@ -90,6 +92,6 @@ The workflows in `.github` do not run by themselves. Start them by hand under Ac
 4. Tag the commit and upload what is in `build/release`:
 
    ```sh
-   git tag v0.9.0 && git push origin v0.9.0
-   gh release create v0.9.0 build/release/*odescape-* build/release/SHA256SUMS --title "Kodescape Shell 0.9.0" --notes-file build/release/notes.md
+   git tag v0.10.0 && git push origin v0.10.0
+   gh release create v0.10.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.10.0" --notes-file build/release/notes.md
    ```

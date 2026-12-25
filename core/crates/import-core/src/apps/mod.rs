@@ -21,7 +21,7 @@ use vault_model::{Host, Protocol, Settings};
 /// In the order they are read: when several name the same server, the first one counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum App {
-    KodescapeShell,
+    Keymoor,
     Termix,
     Electerm,
     Tabby,
@@ -52,7 +52,7 @@ pub enum App {
 impl App {
     pub fn name(self) -> &'static str {
         match self {
-            Self::KodescapeShell => "Kodescape Shell",
+            Self::Keymoor => "Keymoor",
             Self::Termix => "Termix",
             Self::Electerm => "electerm",
             Self::Tabby => "Tabby",
@@ -99,7 +99,7 @@ pub fn sources() -> Vec<ImportSource> {
         ("FileZilla", "File, Export, Site Manager entries. Or the file sitemanager.xml."),
         ("FinalShell", "The folder conn, which holds one JSON file for every connection."),
         ("iTerm2", "Settings, Profiles, Other Actions, Save All Profiles as JSON. Profiles that run ssh are read."),
-        ("Kodescape Shell", "The JSON file or the archive that Export writes."),
+        ("Keymoor", "The JSON file or the archive that Export writes."),
         ("known_hosts", "The file from your .ssh folder. Only servers that are in your vault are taken over."),
         ("MobaXterm", "Export the sessions as .mxtsessions, or choose MobaXterm.ini. Its saved passwords cannot be read."),
         ("mRemoteNG", "File, Export, or the file confCons.xml."),
@@ -412,7 +412,7 @@ fn detect(name: &str, text: &str) -> Option<App> {
     if is_type(first.get(1)) || (first[0].starts_with('@') && is_type(first.get(2))) {
         return Some(App::KnownHosts);
     }
-    if real.any(|l| matches!(words(&l.replace('=', " ").to_lowercase())[0].as_str(), "host" | "include" | "match")) {
+    if real.any(|l| matches!(words(&l.replace('=', " ").to_lowercase()).first().map(String::as_str), Some("host" | "include" | "match"))) {
         return Some(App::SshConfig);
     }
     crate::csv(text).is_ok_and(|i| !i.is_empty()).then_some(App::Csv)
@@ -458,8 +458,8 @@ pub fn read(files: &Files, password: Option<&str>, addresses: &[String]) -> Resu
         }
     }
     // Our own file holds all that the others next to it in an export do.
-    if found.contains_key(&App::KodescapeShell) {
-        found.retain(|a, _| *a == App::KodescapeShell);
+    if found.contains_key(&App::Keymoor) {
+        found.retain(|a, _| *a == App::Keymoor);
     }
     let mut all = Import::default();
     let mut apps = vec![];
@@ -498,7 +498,7 @@ fn one_app(files: &Files, app: App, names: &[&str], password: Option<&str>, addr
         let text = &decode(&files[*name]);
         let json = || json_of(text).ok_or(ImportError::Format);
         match app {
-            App::KodescapeShell => json::own(&mut r, &json()?),
+            App::Keymoor => json::own(&mut r, &json()?),
             App::Termix => json::termix(&mut r, &json()?),
             App::Electerm => json::electerm(&mut r, &json()?),
             App::WindTerm => json::windterm(&mut r, &json()?),

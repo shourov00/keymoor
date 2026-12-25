@@ -144,7 +144,7 @@ test("files of other apps come in, also with a password, and go out again", asyn
   await dialog(app).getByLabel("Vault password").fill("open sesame");
   const file = app.waitForEvent("download");
   await dialog(app).getByRole("button", { name: "Save file" }).click();
-  expect((await file).suggestedFilename()).toBe("kodescape-shell.zip");
+  expect((await file).suggestedFilename()).toBe("keymoor.zip");
 });
 
 test("Termius is read where it is installed", async ({ page, inside }) => {

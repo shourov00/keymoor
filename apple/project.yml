@@ -22,7 +22,7 @@ settings:
     Free: { ICLOUD_CONTAINER: "" }
     # The Mac app on the releases page. Nothing in it belongs to an Apple ID, and nothing of Local.xcconfig may get in.
     Download:
-      APP_BUNDLE_ID: com.kodescape.shell
+      APP_BUNDLE_ID: com.kodescape.keymoor
       DEVELOPMENT_TEAM: ""
       CODE_SIGN_STYLE: Manual
       CODE_SIGN_IDENTITY: "-"

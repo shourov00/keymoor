@@ -12,7 +12,7 @@ use std::time::Duration;
 const LONG: usize = 32;
 
 fn name() -> HashMap<&'static str, &'static str> {
-    [("service", "Kodescape Shell"), ("account", "vault")].into()
+    [("service", "Keymoor"), ("account", "vault")].into()
 }
 /// The keyring may ask the user for its password, and does not answer before.
 async fn soon<T>(work: impl Future<Output = std::result::Result<T, secret_service::Error>>) -> Result<T> {
@@ -42,7 +42,7 @@ pub async fn write(_: User, secret: Bytes) -> Result<StatusCode> {
             Err(_) => service.get_any_collection().await?,
         };
         keyring.unlock().await?;
-        keyring.create_item("Kodescape Shell", name(), &secret, true, "application/octet-stream").await.map(drop)
+        keyring.create_item("Keymoor", name(), &secret, true, "application/octet-stream").await.map(drop)
     });
     done.await.map(|()| StatusCode::NO_CONTENT)
 }

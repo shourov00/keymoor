@@ -31,7 +31,7 @@ for a in $abis; do
   export "CFLAGS_$name=-ffile-prefix-map=$HOME=/home" "CC_$name=$clang" "CXX_$name=$clang++" "AR_$name=$bin/llvm-ar" "CARGO_TARGET_$(echo "$name" | tr a-z A-Z)_LINKER=$clang"
   "$CARGO" build --locked --profile "$profile" --lib --target "$triple" --manifest-path android/native/Cargo.toml
   mkdir -p "$out/app/lib/$abi"
-  "$bin/llvm-strip" -o "$out/app/lib/$abi/libkodescape.so" "android/native/target/$triple/$folder/libkodescape.so"
+  "$bin/llvm-strip" -o "$out/app/lib/$abi/libkeymoor.so" "android/native/target/$triple/$folder/libkeymoor.so"
 done
 
 "$tools/aapt2" compile --dir android/res -o "$out/res.zip"
@@ -49,11 +49,11 @@ root=$PWD
 
 if [ -z "${ANDROID_KEYSTORE:-}" ]; then
   ANDROID_KEYSTORE=$out/test.keystore ANDROID_KEYSTORE_PASSWORD=android
-  [ -f "$ANDROID_KEYSTORE" ] || keytool -genkeypair -keystore "$ANDROID_KEYSTORE" -storepass android -alias test -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Kodescape Shell test" 2>/dev/null
+  [ -f "$ANDROID_KEYSTORE" ] || keytool -genkeypair -keystore "$ANDROID_KEYSTORE" -storepass android -alias test -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Keymoor test" 2>/dev/null
   echo "signed with the test key in $out; see the top of this script before you publish it"
 fi
 export ANDROID_KEYSTORE_PASSWORD
-apk=build/release/Kodescape-Shell-$version.apk
+apk=build/release/Keymoor-$version.apk
 [ "$profile" = release ] || apk=$out/quick.apk
 "$tools/apksigner" sign --ks "$ANDROID_KEYSTORE" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$apk" "$out/aligned.apk"
 rm -f "$apk.idsig" "$out/half.apk" "$out/aligned.apk"

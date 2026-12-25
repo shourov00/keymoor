@@ -1,13 +1,14 @@
 <div align="center">
 
-<img src="docs/images/cover.png" alt="Kodescape Shell: SSH, files and the health of your servers, on macOS, Windows, Linux, Android, iPhone, iPad and the web">
+<img src="docs/images/cover.png" alt="Keymoor: access, monitor and protect your servers, on macOS, Windows, Linux, Android, iPhone, iPad and the web">
 
-# Kodescape Shell
+# Keymoor
 
-**An SSH and SFTP client with a dashboard, a monitor and a security check for your servers.**
+**Access. Monitor. Protect.**<br>
+An SSH and SFTP client with a dashboard, a monitor and a security check for your servers.
 
 <p>
-  <a href="https://github.com/shourov00/kodescape-shell/releases/latest"><img alt="Version 0.9.0" src="https://img.shields.io/badge/version-0.9.0%20beta-5442DB?style=flat-square"></a>
+  <a href="https://github.com/shourov00/keymoor/releases/latest"><img alt="Version 0.10.0" src="https://img.shields.io/badge/version-0.10.0%20beta-5442DB?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-111214?style=flat-square"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20|%20Windows%20|%20Linux%20|%20Android%20|%20iOS%20|%20web-555555?style=flat-square">
 </p>
@@ -20,22 +21,24 @@
 
 </div>
 
+*A key gives you access. A mooring keeps you secure.* Keymoor puts both in one place: you work on your servers, and you see and fix what makes them unsafe. It was called Kodescape Shell until version 0.9.
+
 Your hosts, keys and snippets live in an encrypted vault on your device. There is no account, no subscription and no usage data. If you want your devices to stay in step, they sync through a Firebase project of your own, and everything in it is encrypted first.
 
 ## Download
 
 | System | File | Needs |
 |---|---|---|
-| **Mac** | [Kodescape-Shell-0.9.0.dmg](https://github.com/shourov00/kodescape-shell/releases/latest/download/Kodescape-Shell-0.9.0.dmg) | macOS 26, Apple silicon or Intel |
-| **Windows** | [Kodescape-Shell-0.9.0-Setup.exe](https://github.com/shourov00/kodescape-shell/releases/latest/download/Kodescape-Shell-0.9.0-Setup.exe) | Windows 10 or 11, 64-bit |
-| **Debian, Ubuntu, Mint** | [amd64.deb](https://github.com/shourov00/kodescape-shell/releases/latest/download/kodescape-shell_0.9.0_amd64.deb) · [arm64.deb](https://github.com/shourov00/kodescape-shell/releases/latest/download/kodescape-shell_0.9.0_arm64.deb) | Debian 12, Ubuntu 22.04 or later |
-| **Fedora** | [x86_64.rpm](https://github.com/shourov00/kodescape-shell/releases/latest/download/kodescape-shell-0.9.0-1.x86_64.rpm) · [aarch64.rpm](https://github.com/shourov00/kodescape-shell/releases/latest/download/kodescape-shell-0.9.0-1.aarch64.rpm) | A current version |
-| **Any other Linux** | [x86_64.tar.gz](https://github.com/shourov00/kodescape-shell/releases/latest/download/Kodescape-Shell-0.9.0-linux-x86_64.tar.gz) · [aarch64.tar.gz](https://github.com/shourov00/kodescape-shell/releases/latest/download/Kodescape-Shell-0.9.0-linux-aarch64.tar.gz) | WebKitGTK 4.1 |
-| **Android** | [Kodescape-Shell-0.9.0.apk](https://github.com/shourov00/kodescape-shell/releases/latest/download/Kodescape-Shell-0.9.0.apk) | Android 10 or later |
-| **iPhone and iPad** | [Kodescape-Shell-0.9.0.ipa](https://github.com/shourov00/kodescape-shell/releases/latest/download/Kodescape-Shell-0.9.0.ipa) | iOS or iPadOS 26, a free Apple ID and a computer |
+| **Mac** | [Keymoor-0.10.0.dmg](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.10.0.dmg) | macOS 26, Apple silicon or Intel |
+| **Windows** | [Keymoor-0.10.0-Setup.exe](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.10.0-Setup.exe) | Windows 10 or 11, 64-bit |
+| **Debian, Ubuntu, Mint** | [amd64.deb](https://github.com/shourov00/keymoor/releases/latest/download/keymoor_0.10.0_amd64.deb) · [arm64.deb](https://github.com/shourov00/keymoor/releases/latest/download/keymoor_0.10.0_arm64.deb) | Debian 12, Ubuntu 22.04 or later |
+| **Fedora** | [x86_64.rpm](https://github.com/shourov00/keymoor/releases/latest/download/keymoor-0.10.0-1.x86_64.rpm) · [aarch64.rpm](https://github.com/shourov00/keymoor/releases/latest/download/keymoor-0.10.0-1.aarch64.rpm) | A current version |
+| **Any other Linux** | [x86_64.tar.gz](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.10.0-linux-x86_64.tar.gz) · [aarch64.tar.gz](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.10.0-linux-aarch64.tar.gz) | WebKitGTK 4.1 |
+| **Android** | [Keymoor-0.10.0.apk](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.10.0.apk) | Android 10 or later |
+| **iPhone and iPad** | [Keymoor-0.10.0.ipa](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.10.0.ipa) | iOS or iPadOS 26, a free Apple ID and a computer |
 | **Browser** | [Run the hub](docs/Web-and-monitor.md) | A computer or server of yours |
 
-Checksums are in [SHA256SUMS](https://github.com/shourov00/kodescape-shell/releases/latest/download/SHA256SUMS).
+Checksums are in [SHA256SUMS](https://github.com/shourov00/keymoor/releases/latest/download/SHA256SUMS).
 
 ### Installing
 
@@ -43,8 +46,8 @@ None of the files carries a paid signature, so most systems ask once whether you
 
 - **Mac:** drag the app into Applications and open it. Press **Done**, then **System Settings > Privacy & Security > Open Anyway**.
 - **Windows:** run the setup. On the blue screen press **More info**, then **Run anyway**. It needs no administrator.
-- **Debian, Ubuntu:** `sudo apt install ./kodescape-shell_0.9.0_amd64.deb`
-- **Fedora:** `sudo dnf install ./kodescape-shell-0.9.0-1.x86_64.rpm`
+- **Debian, Ubuntu:** `sudo apt install ./keymoor_0.10.0_amd64.deb`
+- **Fedora:** `sudo dnf install ./keymoor-0.10.0-1.x86_64.rpm`
 - **Any other Linux:** unpack the archive and run `sh install.sh` in it. It needs no root.
 - **Android:** open the APK and allow your browser or file manager to install apps.
 - **iPhone and iPad:** sign the file with your own Apple ID, with AltStore, SideStore or Sideloadly. The free ID has to renew it every 7 days.
@@ -295,4 +298,4 @@ The Mac, iPhone and iPad apps are written in SwiftUI. The Windows, Linux and And
 
 [Apache License 2.0](LICENSE). Copyright 2026 Fazley Rabbi. The licences of the software inside the app are in [Licenses.txt](apple/App/Resources/Licenses.txt).
 
-"Kodescape Shell" and its icon are not covered by the license. Termius, Wazuh and other names belong to their owners; this project has no connection to them.
+Keymoor is made by [Kodescape](https://kodescape.com). Its name and icon are not covered by the license. Termius, Wazuh and other names belong to their owners; this project has no connection to them.

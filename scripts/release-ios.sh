@@ -6,18 +6,18 @@ cd "$(dirname "$0")/.."
 version=$(sed -n 's/^MARKETING_VERSION = //p' apple/Config/Product.xcconfig)
 source scripts/release-common.sh
 out=build/ios
-ipa="$PWD/build/release/Kodescape-Shell-$version.ipa"
+ipa="$PWD/build/release/Keymoor-$version.ipa"
 rm -rf "$out/Payload" "$ipa" && mkdir -p "$out/Payload" build/release
 (cd apple && xcodegen --quiet)
 xcodebuild -skipPackagePluginValidation -project apple/App.xcodeproj -scheme "App (download)" -configuration Download \
   -destination "generic/platform=iOS" -derivedDataPath build/derived-ios CODE_SIGNING_ALLOWED=NO build >"$out/build.log" 2>&1 \
   || { grep -E "error:" "$out/build.log" | sort -u | head -20; exit 1; }
-app="$out/Payload/Kodescape Shell.app"
-ditto "build/derived-ios/Build/Products/Download-iphoneos/Kodescape Shell.app" "$app"
+app="$out/Payload/Keymoor.app"
+ditto "build/derived-ios/Build/Products/Download-iphoneos/Keymoor.app" "$app"
 # The widgets and the part of the Files app share data through an app group, which a free Apple ID cannot sign.
 rm -rf "$app/PlugIns"
 # The symbols for debugging hold the folders of this Mac.
-strip -S -x "$app/Kodescape Shell"
+strip -S -x "$app/Keymoor"
 nothing_private "$app"
 (cd "$out" && zip -qry -X "$ipa" Payload)
 ls -lh "$ipa"

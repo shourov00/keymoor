@@ -27,7 +27,7 @@ The Mac app and the web version are in daily use. **The others are new, and nobo
 | Agent forwarding, the system's SSH agent | ● | System agent on the Mac only |
 | Mosh, Telnet | ● | |
 | Serial console | ◐ | Mac, Windows, Linux; tested with a virtual port on the Mac |
-| Local terminal | ● | Mac only |
+| Local terminal | ● | Mac, Windows, Linux |
 | Local, remote and dynamic port forwarding, saved rules | ● | iPadOS pauses it in the background |
 | Automatic reconnect, resuming tmux | ● | |
 | Hosts found in the local network | ○ | |

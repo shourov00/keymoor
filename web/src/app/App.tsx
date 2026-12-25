@@ -45,9 +45,9 @@ export const wide = new Store({ sidebar: localStorage.getItem("sidebar") !== "ra
 wide.subscribe(() => localStorage.setItem("sidebar", wide.value.sidebar ? "full" : "rail"));
 
 export const Mark = ({ size = 24 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-    <path d="M2.5 7l5 5-5 5" strokeLinejoin="round" />
-    <circle cx="16.5" cy="12" r="4.6" />
+  <svg width={size} height={size} viewBox="86 86 340 340" fill="var(--accent)" aria-hidden>
+    <path d="M115 185l71.5 71-71.5 71" fill="none" stroke="var(--accent)" strokeWidth="47" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M233.5 256a94 94 0 1 1 188 0 94 94 0 1 1-188 0zM312.5 263.5 302 299.6a3 3 0 0 0 2.9 3.9h45.2a3 3 0 0 0 2.9-3.9l-10.5-36.1a30 30 0 1 0-30 0z" fillRule="evenodd" />
   </svg>
 );
 

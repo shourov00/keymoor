@@ -7,12 +7,12 @@ COPY core core
 COPY desktop desktop
 ENV CARGO_TARGET_DIR=/target
 ARG TARGETARCH
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/target,id=kodescape-linux-$TARGETARCH \
-  cargo build --locked --release --manifest-path desktop/Cargo.toml && cp /target/release/kodescape-shell /kodescape-shell
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/target,id=keymoor-linux-$TARGETARCH \
+  cargo build --locked --release --manifest-path desktop/Cargo.toml && cp /target/release/keymoor /keymoor
 COPY build/linux/web build/linux/web
 COPY apple/App/Resources/Licenses.txt LICENSE ./
 ARG VERSION
-RUN bash desktop/linux/package.sh "$VERSION" /kodescape-shell /out
+RUN bash desktop/linux/package.sh "$VERSION" /keymoor /out
 
 FROM scratch AS out
 COPY --from=build /out /

@@ -2,7 +2,7 @@
 
 ## Something does not work
 
-[Open an issue](https://github.com/shourov00/kodescape-shell/issues) and say what you did, what you expected and what happened, with the version (Settings, About), your system, and what the server runs. **Leave out addresses, names, keys and passwords.** For anything that weakens security, see [SECURITY.md](SECURITY.md).
+[Open an issue](https://github.com/shourov00/keymoor/issues) and say what you did, what you expected and what happened, with the version (Settings, About), your system, and what the server runs. **Leave out addresses, names, keys and passwords.** For anything that weakens security, see [SECURITY.md](SECURITY.md).
 
 ## A change
 

@@ -7,16 +7,16 @@ summary="SSH and SFTP client with terminals, a file browser and server monitorin
 mkdir -p "$out"
 
 root=/pack/usr
-install -Dm755 "$program" "$root/bin/kodescape-shell"
-mkdir -p "$root/share/kodescape-shell"
-cp -r build/linux/web "$root/share/kodescape-shell/web"
-install -Dm644 desktop/linux/kodescape-shell.desktop "$root/share/applications/kodescape-shell.desktop"
-install -Dm644 desktop/linux/icon.png "$root/share/icons/hicolor/512x512/apps/kodescape-shell.png"
-install -Dm644 -t "$root/share/doc/kodescape-shell" LICENSE Licenses.txt
+install -Dm755 "$program" "$root/bin/keymoor"
+mkdir -p "$root/share/keymoor"
+cp -r build/linux/web "$root/share/keymoor/web"
+install -Dm644 desktop/linux/keymoor.desktop "$root/share/applications/keymoor.desktop"
+install -Dm644 desktop/linux/icon.png "$root/share/icons/hicolor/512x512/apps/keymoor.png"
+install -Dm644 -t "$root/share/doc/keymoor" LICENSE Licenses.txt
 find /pack -type d -exec chmod 755 {} +
 find "$root/share" -type f -exec chmod 644 {} +
 
-name="Kodescape-Shell-$version-linux-$rpm"
+name="Keymoor-$version-linux-$rpm"
 mkdir -p "/tar/$name"
 cp -r /pack/usr/. "/tar/$name/"
 install -m755 desktop/linux/install.sh "/tar/$name/install.sh"
@@ -25,7 +25,7 @@ tar -C /tar --owner=0 --group=0 -czf "$out/$name.tar.gz" "$name"
 cp -r /pack /deb
 mkdir /deb/DEBIAN
 cat >/deb/DEBIAN/control <<END
-Package: kodescape-shell
+Package: keymoor
 Version: $version
 Architecture: $deb
 Maintainer: Fazley Rabbi <43615391+shourov00@users.noreply.github.com>
@@ -34,19 +34,19 @@ Depends: libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libc6 (>= 2.34), libud
 Recommends: xdg-utils, xdg-user-dirs
 Section: net
 Priority: optional
-Homepage: https://github.com/shourov00/kodescape-shell
+Homepage: https://github.com/shourov00/keymoor
 Description: $summary
  Hosts, keys and snippets are kept in an encrypted vault on this computer.
 END
-dpkg-deb --root-owner-group -Zxz --build /deb "$out/kodescape-shell_${version}_$deb.deb" >/dev/null
+dpkg-deb --root-owner-group -Zxz --build /deb "$out/keymoor_${version}_$deb.deb" >/dev/null
 
 cat >/spec <<END
-Name: kodescape-shell
+Name: keymoor
 Version: $version
 Release: 1
 Summary: $summary
 License: Apache-2.0
-URL: https://github.com/shourov00/kodescape-shell
+URL: https://github.com/shourov00/keymoor
 AutoReqProv: no
 Requires: webkit2gtk4.1, gtk3, glibc >= 2.34, systemd-libs, ca-certificates
 Recommends: xdg-utils, xdg-user-dirs
@@ -55,12 +55,12 @@ Hosts, keys and snippets are kept in an encrypted vault on this computer.
 %install
 cp -r /pack/. %{buildroot}
 %files
-/usr/bin/kodescape-shell
-/usr/share/kodescape-shell
-/usr/share/doc/kodescape-shell
-/usr/share/applications/kodescape-shell.desktop
-/usr/share/icons/hicolor/512x512/apps/kodescape-shell.png
+/usr/bin/keymoor
+/usr/share/keymoor
+/usr/share/doc/keymoor
+/usr/share/applications/keymoor.desktop
+/usr/share/icons/hicolor/512x512/apps/keymoor.png
 END
 rpmbuild --quiet -bb --define "_rpmdir /rpm" --define "_build_id_links none" --define "__os_install_post %{nil}" --define "debug_package %{nil}" /spec
-cp /rpm/*/*.rpm "$out/kodescape-shell-$version-1.$rpm.rpm"
+cp /rpm/*/*.rpm "$out/keymoor-$version-1.$rpm.rpm"
 ls -l "$out"

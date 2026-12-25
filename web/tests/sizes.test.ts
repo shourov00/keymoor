@@ -45,7 +45,7 @@ const check = (page: Page, byTouch: boolean) => page.evaluate((byTouch) => {
 
 async function start(browser: Browser, hub: Hub, byTouch: boolean, sizes: number[][]) {
   const [width, height] = byTouch ? [1024, 1366] : [1440, 900];
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: byTouch, isMobile: byTouch, colorScheme: "dark", userAgent: `Mozilla/5.0 Chrome/140.0 KodescapeShell/${byTouch ? "android" : "linux"}` });
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: byTouch, isMobile: byTouch, colorScheme: "dark", userAgent: `Mozilla/5.0 Chrome/140.0 Keymoor/${byTouch ? "android" : "linux"}` });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const found: string[] = [];

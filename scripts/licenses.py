@@ -5,7 +5,7 @@ root = pathlib.Path(__file__).parent.parent
 seen = {}
 for folder, target, names in [
     ("core", "aarch64-apple-darwin", ["core-ffi"]), ("core", "wasm32-unknown-unknown", ["core-web"]), ("core", "x86_64-unknown-linux-musl", ["hub"]),
-    ("desktop", "x86_64-pc-windows-gnu", ["kodescape-shell"]), ("desktop", "x86_64-unknown-linux-gnu", ["kodescape-shell"]), ("android/native", "aarch64-linux-android", ["kodescape-android"]),
+    ("desktop", "x86_64-pc-windows-gnu", ["keymoor"]), ("desktop", "x86_64-unknown-linux-gnu", ["keymoor"]), ("android/native", "aarch64-linux-android", ["keymoor-android"]),
 ]:
     meta = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version=1", "--locked", "--filter-platform", target], cwd=root / folder))
     of = {p["id"]: p for p in meta["packages"]}

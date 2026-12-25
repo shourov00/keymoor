@@ -1912,8 +1912,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "kodescape-android"
-version = "0.9.0"
+name = "keymoor-android"
+version = "0.10.0"
 dependencies = [
  "hub",
  "jni 0.21.1",

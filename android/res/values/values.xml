@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Kodescape Shell</string>
+    <string name="app_name">Keymoor</string>
     <string name="no_browser">No browser was found on this device to open the link.</string>
     <string name="open_channel">Open connections</string>
     <plurals name="open">

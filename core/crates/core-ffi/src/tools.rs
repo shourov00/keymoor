@@ -225,7 +225,7 @@ impl Core {
     /// Writes a vault for other programs, several files as one archive. Only with `secrets` does it
     /// hold passwords and private keys, which are then readable for everyone who has the file.
     pub fn export_files(&self, vault_id: String, format: import_core::ExportFormat, secrets: bool) -> Result<import_core::ExportedFile> {
-        Ok(import_core::pack(import_core::export(&self.everything(&vault_id)?, format, secrets), "kodescape-shell")?)
+        Ok(import_core::pack(import_core::export(&self.everything(&vault_id)?, format, secrets), "keymoor")?)
     }
 
     /// Turns a request in plain words into a command for the user to check. Never runs it.

@@ -10,7 +10,7 @@ for arch in "${@:-arm64 amd64}"; do
     rm -rf "build/linux/$a"
     docker build --progress=plain --platform "linux/$a" -f desktop/linux.Dockerfile --build-arg "VERSION=$version" --output "type=local,dest=build/linux/$a" . >"build/linux/$a.log" 2>&1 || { tail -40 "build/linux/$a.log"; exit 1; }
     nothing_private "build/linux/$a"
-    cp build/linux/"$a"/*kodescape-shell* build/linux/"$a"/Kodescape-Shell* build/release/
+    cp build/linux/"$a"/*keymoor* build/linux/"$a"/Keymoor* build/release/
   done
 done
 nothing_private build/linux/web

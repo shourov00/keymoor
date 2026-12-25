@@ -1,4 +1,4 @@
-package com.kodescape.shell;
+package com.kodescape.keymoor;
 
 import android.content.Context;
 import android.content.res.AssetManager;
@@ -14,7 +14,7 @@ final class Hub {
     private static String address;
 
     static {
-        System.loadLibrary("kodescape");
+        System.loadLibrary("keymoor");
     }
 
     private static native String start(String data, String web);
