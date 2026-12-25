@@ -1,7 +1,8 @@
 // The vault is always kept encrypted; its key is sealed with a password or with a key the browser never gives out.
 
 export interface DeviceKey {
-  key: CryptoKey;
+  /** Missing if the app keeps it in the desktop's keyring, because this browser cannot. */
+  key?: CryptoKey;
   iv: Uint8Array<ArrayBuffer>;
   data: ArrayBuffer;
   /** When it stops being valid, in ms; 0 is never. */
@@ -51,11 +52,45 @@ export async function clear(): Promise<void> {
   await run("readwrite", (s) => s.clear());
 }
 
-export async function sealForDevice(secret: Uint8Array, until: number): Promise<DeviceKey> {
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+const uses: KeyUsage[] = ["encrypt", "decrypt"];
+const seal = async (key: CryptoKey, secret: Uint8Array) => {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  return { key, iv, data: await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, secret as Uint8Array<ArrayBuffer>), until };
+  return { iv, data: await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, secret as Uint8Array<ArrayBuffer>) };
+};
+const KEYRING = "/api/here/keyring";
+let inKeyring: CryptoKey | undefined;
+async function newInKeyring(): Promise<CryptoKey | undefined> {
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const r = await fetch(KEYRING, { method: "PUT", body: raw }).catch(() => null);
+  return r?.ok ? crypto.subtle.importKey("raw", raw, "AES-GCM", false, uses) : undefined;
+}
+async function fromKeyring(): Promise<CryptoKey> {
+  // The page may still be signing in to the app's hub.
+  for (let i = 0; ; i++) {
+    const r = await fetch(KEYRING);
+    if (r.ok) return crypto.subtle.importKey("raw", await r.arrayBuffer(), "AES-GCM", false, uses);
+    if (r.status !== 401 || i > 40) throw new Error((await r.json().catch(() => null))?.error ?? "The key of the vault is not in the keyring of this computer.");
+    await new Promise((go) => setTimeout(go, 250));
+  }
+}
+
+/** Lets this device open the vault without its password. Undefined if it has no safe place for a key. */
+export async function keepForDevice(secret: Uint8Array, until: number): Promise<DeviceKey | undefined> {
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, uses);
+  let device: DeviceKey = { key, until, ...(await seal(key, secret)) };
+  try {
+    await store({ device });
+    return device;
+  } catch (e) {
+    if ((e as Error)?.name !== "DataCloneError") throw e;
+  }
+  inKeyring ??= await newInKeyring();
+  if (!inKeyring) return void (await store({ device: undefined }));
+  device = { until, ...(await seal(inKeyring, secret)) };
+  await store({ device });
+  return device;
 }
 export async function openForDevice(d: DeviceKey): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: d.iv }, d.key, d.data));
+  const key = d.key ?? (inKeyring = await fromKeyring());
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: d.iv }, key, d.data));
 }

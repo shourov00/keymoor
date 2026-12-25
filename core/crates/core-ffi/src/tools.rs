@@ -1,19 +1,16 @@
 use crate::data::HostEntry;
 use crate::{run, Core, Result};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::{fail, CoreError};
 use net_ssh::keys::{self, CertificateInfo, KeyInfo, KeyType};
 use parking_lot::Mutex;
-#[cfg(not(target_arch = "wasm32"))]
+use russh::keys::ssh_key::{private, public, LineEnding, PrivateKey};
 use serde_json::{json, Map};
-use std::path::Path;
+use std::collections::HashMap;
 use std::sync::Arc;
 use term_core::{HighlightRule, Highlighter, ThemeColors};
 use vault_model::{Host, Kind};
-#[cfg(not(target_arch = "wasm32"))]
 use vault_model::{CloudAccount, CloudProvider, Group};
 use web_clients::{AssistContext, Assistant, CommandSuggestion};
-#[cfg(not(target_arch = "wasm32"))]
 use web_clients::{plan_import, CloudClient, ExistingHost, HostChange, Provider};
 
 #[uniffi::export]
@@ -82,32 +79,60 @@ pub fn check_pin(pin: String, stored: Vec<u8>) -> bool {
     vault_crypto::check_pin(&pin, &stored)
 }
 
+/// "The key must be touched" and "the PIN is needed", as OpenSSH notes them.
+const TOUCH: u8 = 1;
+const VERIFY: u8 = 4;
+
+/// The file OpenSSH writes for a security key: it only holds the handle, which is useless without
+/// the key itself. `point` is the raw public key.
+pub fn security_key_file(point: &[u8], handle: &[u8], application: &str, pin: bool, comment: &str) -> Result<KeyInfo> {
+    let flags = TOUCH | if pin { VERIFY } else { 0 };
+    let error = |e: russh::keys::ssh_key::Error| crate::CoreError::Failed(format!("the security key gave an unusable answer: {e}"));
+    let pair = if let Ok(k) = <[u8; 32]>::try_from(point) {
+        let p = public::SkEd25519::new(public::Ed25519PublicKey(k), application);
+        private::KeypairData::SkEd25519(private::SkEd25519::new(p, flags, handle).map_err(error)?)
+    } else {
+        let p = keys::public_key_from_p256_point(point, "")?;
+        let p = public::PublicKey::from_openssh(&p).map_err(error)?;
+        let Some(public::EcdsaPublicKey::NistP256(p)) = p.key_data().ecdsa() else { return fail("unexpected kind of key") };
+        let p = public::SkEcdsaSha2NistP256::new(*p, application);
+        private::KeypairData::SkEcdsaSha2NistP256(private::SkEcdsaSha2NistP256::new(p, flags, handle).map_err(error)?)
+    };
+    let key = PrivateKey::new(pair, comment).map_err(error)?;
+    Ok(keys::import(&key.to_openssh(LineEnding::LF).map_err(error)?, None)?)
+}
+
 #[uniffi::export]
 pub fn serial_ports() -> Vec<String> {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     return net_ssh::serial_ports();
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     vec![]
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, uniffi::Enum)]
-#[serde(rename_all = "snake_case")]
-pub enum ImportFormat {
-    Csv,
-    Putty,
-    MobaXterm,
-    SecureCrt,
-    KnownHosts,
+/// The programs whose files can be read.
+#[uniffi::export]
+pub fn import_sources() -> Vec<import_core::ImportSource> {
+    import_core::sources()
+}
+#[uniffi::export]
+pub fn export_targets() -> Vec<import_core::ExportTarget> {
+    import_core::targets()
 }
 
 /// What an import found, to be shown before anything is stored.
 #[derive(uniffi::Object)]
 pub struct ImportPreview {
+    apps: Vec<&'static str>,
     found: Mutex<import_core::Import>,
     already_there: u32,
 }
 #[derive(Clone, Debug, serde::Serialize, uniffi::Record)]
 pub struct ImportSummary {
+    /// The programs whose files these are.
+    pub apps: Vec<String>,
+    /// Passwords are missing: the other program protects them with one of its own.
+    pub locked: bool,
     pub hosts: Vec<String>,
     pub groups: u32,
     pub keys: u32,
@@ -124,6 +149,8 @@ impl ImportPreview {
     pub fn summary(&self) -> ImportSummary {
         let f = self.found.lock();
         ImportSummary {
+            apps: self.apps.iter().map(|a| (*a).to_owned()).collect(),
+            locked: f.locked,
             hosts: f.hosts.iter().map(|h| h.value.label.clone()).collect(),
             groups: f.groups.len() as u32,
             keys: f.keys.len() as u32,
@@ -138,14 +165,14 @@ impl ImportPreview {
 }
 
 impl Core {
-    pub fn preview_ssh_files(&self, vault: &str, files: &std::collections::BTreeMap<std::path::PathBuf, Vec<u8>>) -> Result<Arc<ImportPreview>> {
-        self.preview(vault, import_core::ssh_config_files(files)?)
+    pub fn preview_termius_files(&self, vault: &str, files: &import_core::Files, local_key: &str) -> Result<Arc<ImportPreview>> {
+        self.preview(vault, vec!["Termius"], import_core::termius_files(files, local_key)?)
     }
     fn entries<T: serde::de::DeserializeOwned>(&self, vault: &str, kind: Kind) -> Result<Vec<import_core::Entry<T>>> {
         Ok(self.store.list::<T>(Some(vault), kind)?.into_iter().map(|e| import_core::Entry { id: e.id, value: e.value }).collect())
     }
-    fn preview(&self, vault: &str, mut found: import_core::Import) -> Result<Arc<ImportPreview>> {
-        let existing = import_core::Import {
+    fn everything(&self, vault: &str) -> Result<import_core::Import> {
+        Ok(import_core::Import {
             groups: self.entries(vault, Kind::Group)?,
             hosts: self.entries(vault, Kind::Host)?,
             keys: self.entries(vault, Kind::Key)?,
@@ -154,10 +181,12 @@ impl Core {
             snippets: self.entries(vault, Kind::Snippet)?,
             rules: self.entries(vault, Kind::PortRule)?,
             known_hosts: self.entries(vault, Kind::KnownHost)?,
-            warnings: vec![],
-        };
-        let already_there = found.skip_existing(&existing) as u32;
-        Ok(Arc::new(ImportPreview { found: Mutex::new(found), already_there }))
+            ..Default::default()
+        })
+    }
+    fn preview(&self, vault: &str, apps: Vec<&'static str>, mut found: import_core::Import) -> Result<Arc<ImportPreview>> {
+        let already_there = found.skip_existing(&self.everything(vault)?) as u32;
+        Ok(Arc::new(ImportPreview { apps, found: Mutex::new(found), already_there }))
     }
 }
 
@@ -167,33 +196,21 @@ impl Core {
     /// Reads the database folder of Termius for the desktop. `local_key` is the secret `localKey` that
     /// Termius keeps in the system's keychain; it is not stored.
     pub fn preview_termius(&self, vault_id: String, folder: String, local_key: String) -> Result<Arc<ImportPreview>> {
-        self.preview(&vault_id, import_core::termius(Path::new(&folder), &local_key)?)
+        self.preview(&vault_id, vec!["Termius"], import_core::termius(std::path::Path::new(&folder), &local_key)?)
     }
 }
 
 #[uniffi::export]
 impl Core {
-    pub fn preview_import(&self, vault_id: String, format: ImportFormat, file: Vec<u8>) -> Result<Arc<ImportPreview>> {
-        let text = import_core::decode(&file);
-        let found = match format {
-            ImportFormat::Csv => import_core::csv(&text)?,
-            ImportFormat::Putty => import_core::putty(&text)?,
-            ImportFormat::MobaXterm => import_core::mobaxterm(&text)?,
-            ImportFormat::SecureCrt => import_core::securecrt(&text)?,
-            ImportFormat::KnownHosts => {
-                let hosts = self.store.list::<Host>(None, Kind::Host)?;
-                let addresses = hosts.iter().map(|h| match h.value.settings.port {
-                    None | Some(22) => h.value.address.to_lowercase(),
-                    Some(p) => format!("[{}]:{p}", h.value.address.to_lowercase()),
-                });
-                import_core::known_hosts(&text, &addresses.collect::<Vec<_>>())
-            }
-        };
-        self.preview(&vault_id, found)
-    }
-    /// Reads `config` in a folder the user picked, usually `~/.ssh`, and the keys it names.
-    pub fn preview_ssh_folder(&self, vault_id: String, folder: String) -> Result<Arc<ImportPreview>> {
-        self.preview(&vault_id, import_core::ssh_config(Path::new(&folder), "config")?)
+    /// Reads files of any known program. `files` are by name, or by path in a folder that was chosen.
+    pub fn preview_import(&self, vault_id: String, files: HashMap<String, Vec<u8>>, password: Option<String>) -> Result<Arc<ImportPreview>> {
+        let hosts = self.store.list::<Host>(None, Kind::Host)?;
+        let addresses = hosts.iter().map(|h| match h.value.settings.port {
+            None | Some(22) => h.value.address.to_lowercase(),
+            Some(p) => format!("[{}]:{p}", h.value.address.to_lowercase()),
+        });
+        let (apps, found) = import_core::read(&files.into_iter().collect(), password.as_deref(), &addresses.collect::<Vec<_>>())?;
+        self.preview(&vault_id, apps, found)
     }
     /// Stores what a preview showed. A preview can be used once.
     pub fn finish_import(&self, vault_id: String, preview: Arc<ImportPreview>) -> Result<()> {
@@ -205,14 +222,10 @@ impl Core {
         Ok(())
     }
 
-    pub fn export_csv(&self, vault_id: String, passwords: bool) -> Result<String> {
-        let (hosts, groups) = (self.entries(&vault_id, Kind::Host)?, self.group_map()?);
-        Ok(import_core::to_csv(&import_core::ExportSource { hosts: &hosts, groups: &groups, rules: &[] }, passwords))
-    }
-    pub fn export_ssh_config(&self, vault_id: String) -> Result<String> {
-        let (hosts, groups) = (self.entries(&vault_id, Kind::Host)?, self.group_map()?);
-        let rules = self.entries(&vault_id, Kind::PortRule)?;
-        Ok(import_core::to_ssh_config(&import_core::ExportSource { hosts: &hosts, groups: &groups, rules: &rules }))
+    /// Writes a vault for other programs, several files as one archive. Only with `secrets` does it
+    /// hold passwords and private keys, which are then readable for everyone who has the file.
+    pub fn export_files(&self, vault_id: String, format: import_core::ExportFormat, secrets: bool) -> Result<import_core::ExportedFile> {
+        Ok(import_core::pack(import_core::export(&self.everything(&vault_id)?, format, secrets), "kodescape-shell")?)
     }
 
     /// Turns a request in plain words into a command for the user to check. Never runs it.
@@ -236,7 +249,7 @@ pub fn is_destructive_command(command: String) -> bool {
     web_clients::is_destructive(&command)
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[derive(Clone, Debug, serde::Serialize, uniffi::Record)]
 pub struct CloudRefresh {
     pub added: u32,
     pub updated: u32,
@@ -244,7 +257,7 @@ pub struct CloudRefresh {
     pub gone: Vec<HostEntry>,
 }
 
-// Cloud providers do not answer web pages.
+// Cloud providers do not answer web pages: see [`CloudClient::through`].
 #[cfg(not(target_arch = "wasm32"))]
 #[uniffi::export]
 impl Core {
@@ -254,7 +267,6 @@ impl Core {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Core {
     pub async fn refresh_cloud(&self, account_id: &str, client: &CloudClient) -> Result<CloudRefresh> {
         let Some(e) = self.store.find::<CloudAccount>(Kind::CloudAccount, account_id)? else { return fail("this account no longer exists") };

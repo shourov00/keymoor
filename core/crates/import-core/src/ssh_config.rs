@@ -3,48 +3,31 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
 use vault_model::{EnvVar, Host, PortRule, Protocol, ProxyKind, RuleKind, SshKey};
 
-/// Reads `config` with its includes and key files. Wildcard `Host` entries only supply settings,
-/// and as in `ssh` the first value found wins.
-pub fn ssh_config(folder: &Path, file: &str) -> Result<Import, ImportError> {
-    read_config(&Folder { root: folder, given: None }, file)
+type Folder = BTreeMap<PathBuf, Vec<u8>>;
+
+/// Chosen files may lie elsewhere than the config expects them.
+fn key_path(folder: &Folder, name: &str) -> Option<PathBuf> {
+    inside(name).filter(|p| folder.contains_key(p)).or_else(|| {
+        let name = Path::new(name).file_name()?;
+        folder.keys().find(|p| p.file_name() == Some(name)).cloned()
+    })
 }
 
-pub fn ssh_config_files(files: &BTreeMap<PathBuf, Vec<u8>>) -> Result<Import, ImportError> {
-    read_config(&Folder { root: Path::new(""), given: Some(files) }, "config")
-}
-
-struct Folder<'a> {
-    root: &'a Path,
-    given: Option<&'a BTreeMap<PathBuf, Vec<u8>>>,
-}
-impl Folder<'_> {
-    fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
-        match self.given {
-            Some(all) => all.get(path).cloned().ok_or(std::io::ErrorKind::NotFound.into()),
-            None => std::fs::read(path),
-        }
-    }
-    fn has(&self, path: &Path) -> bool {
-        self.given.map_or_else(|| path.is_file(), |all| all.contains_key(path))
-    }
-    fn names(&self, dir: &Path) -> BTreeSet<String> {
-        match self.given {
-            Some(all) => all.keys().filter_map(|p| Some(p.strip_prefix(dir).ok()?.iter().next()?.to_string_lossy().into_owned())).collect(),
-            None => std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect(),
-        }
-    }
-}
-
-fn read_config(folder: &Folder, file: &str) -> Result<Import, ImportError> {
-    let text = decode(&folder.read(&folder.root.join(file))?);
+/// Reads the file `name` with its includes and key files. Wildcard `Host` entries only supply
+/// settings, and as in `ssh` the first value found wins.
+pub(crate) fn ssh_config(folder: &Folder, name: &str) -> Result<Import, ImportError> {
+    let text = decode(folder.get(Path::new(name)).ok_or(ImportError::Format)?);
     let mut out = Import::default();
     let mut lines = vec![];
     flatten(folder, &text, 0, &mut lines, &mut out);
 
     let mut names: Vec<String> = vec![];
-    for (key, args) in &lines {
+    for (at, (key, args)) in lines.iter().enumerate() {
         if key == "host" {
-            for a in args.iter().filter(|a| !a.contains(['*', '?', '!']) && !a.is_empty()) {
+            // An address that stands next to the name of its host is no second host.
+            let block = lines[at + 1..].iter().take_while(|(k, _)| k != "host" && k != "match");
+            let address = block.clone().find(|(k, _)| k == "hostname").and_then(|(_, a)| a.first()).filter(|_| args.len() > 1);
+            for a in args.iter().filter(|a| !a.contains(['*', '?', '!']) && !a.is_empty() && Some(*a) != address) {
                 if !names.contains(a) {
                     names.push(a.clone());
                 }
@@ -115,10 +98,7 @@ fn flatten(folder: &Folder, text: &str, depth: u8, out: &mut Vec<Line>, log: &mu
                 log.warn(format!("“Include {a}” matched no file in the chosen folder."));
             }
             for f in files {
-                match folder.read(&f) {
-                    Ok(b) => flatten(folder, &decode(&b), depth + 1, out, log),
-                    Err(_) => log.warn(format!("{} could not be read.", f.display())),
-                }
+                flatten(folder, &decode(&folder[&f]), depth + 1, out, log);
                 out.push(block.clone().unwrap_or(("host".into(), vec!["*".into()])));
             }
         }
@@ -161,19 +141,17 @@ fn split(line: &str) -> Option<Line> {
     Some((key, args))
 }
 
-/// A path from the file, if it lies in the chosen folder: the app may not read elsewhere.
-fn inside(folder: &Folder, p: &str) -> Option<PathBuf> {
+/// A path from the file as it is in the chosen folder.
+fn inside(p: &str) -> Option<PathBuf> {
     let p = p.strip_prefix("~/.ssh/").or(p.strip_prefix("%d/.ssh/")).or(p.strip_prefix("${HOME}/.ssh/")).unwrap_or(p);
     let p = Path::new(p);
-    let p = p.strip_prefix(folder.root).unwrap_or(p);
-    p.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)).then(|| folder.root.join(p))
+    p.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)).then(|| p.to_path_buf())
 }
 
 fn find(folder: &Folder, pattern: &str) -> Vec<PathBuf> {
-    let Some(p) = inside(folder, pattern) else { return vec![] };
-    let Ok(rel) = p.strip_prefix(folder.root) else { return vec![] };
-    let mut found = vec![folder.root.to_path_buf()];
-    for part in rel.iter() {
+    let Some(p) = inside(pattern) else { return vec![] };
+    let mut found = vec![PathBuf::new()];
+    for part in p.iter() {
         let part = part.to_string_lossy();
         found = found
             .into_iter()
@@ -181,12 +159,12 @@ fn find(folder: &Folder, pattern: &str) -> Vec<PathBuf> {
                 if !part.contains(['*', '?']) {
                     return vec![dir.join(&*part)];
                 }
-                let names = folder.names(&dir).into_iter();
-                names.filter(|n| glob(&part, n) && (part.starts_with('.') || !n.starts_with('.'))).map(|n| dir.join(n)).collect()
+                let names = folder.keys().filter_map(|p| Some(p.strip_prefix(&dir).ok()?.iter().next()?.to_string_lossy().into_owned()));
+                names.collect::<BTreeSet<_>>().into_iter().filter(|n| glob(&part, n) && (part.starts_with('.') || !n.starts_with('.'))).map(|n| dir.join(n)).collect()
             })
             .collect();
     }
-    found.retain(|f| folder.has(f));
+    found.retain(|f| folder.contains_key(f));
     found
 }
 
@@ -310,7 +288,7 @@ impl<'a> Resolved<'a> {
         let files: Vec<_> = self.every("identityfile").filter_map(|a| a.first()).filter(|f| *f != "none").collect();
         for f in &files {
             let path = f.replace("%h", &h.address).replace("%n", name).replace("%r", self.get("user").unwrap_or(""));
-            let Some(p) = inside(folder, &path).filter(|p| folder.has(p)) else {
+            let Some(p) = key_path(folder, &path) else {
                 log.warn(format!("{name}: key file {f} is not in the chosen folder. Add it under Keys."));
                 continue;
             };
@@ -379,10 +357,7 @@ impl<'a> Resolved<'a> {
 }
 
 fn read_key(folder: &Folder, path: &Path, label: String) -> Option<SshKey> {
-    if folder.given.is_none() && path.metadata().ok()?.len() > 100_000 {
-        return None;
-    }
-    let read = |p: &Path| String::from_utf8(folder.read(p).ok()?).ok();
+    let read = |p: &Path| String::from_utf8(folder.get(p)?.clone()).ok();
     let text = read(path)?;
     if !text.contains("PRIVATE KEY-----") && !text.starts_with("PuTTY-User-Key-File-") {
         return None;
@@ -477,17 +452,7 @@ mod tests {
     use super::*;
 
     fn run(files: &[(&str, &str)]) -> Import {
-        let d = tempfile::tempdir().unwrap();
-        for (n, t) in files {
-            let p = d.path().join(n);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, t).unwrap();
-        }
-        let read = ssh_config(d.path(), "config").unwrap();
-        let given = ssh_config_files(&files.iter().map(|(n, t)| (n.into(), t.as_bytes().to_vec())).collect()).unwrap();
-        let labels = |i: &Import| i.hosts.iter().map(|h| h.value.clone()).map(|h| (h.label, h.address, h.settings.port, h.settings.key_id.is_some())).collect::<Vec<_>>();
-        assert_eq!((labels(&read), &read.warnings, read.keys.len()), (labels(&given), &given.warnings, given.keys.len()));
-        read
+        ssh_config(&files.iter().map(|(n, t)| (n.into(), t.as_bytes().to_vec())).collect(), "config").unwrap()
     }
     fn host<'a>(i: &'a Import, n: &str) -> &'a Host {
         &i.hosts.iter().find(|h| h.value.label == n).unwrap_or_else(|| panic!("no {n}")).value

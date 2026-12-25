@@ -1,0 +1,51 @@
+{
+  "folder": {
+    "id": "root",
+    "name": "My sites",
+    "folders": [
+      {
+        "id": "f1",
+        "name": "Production",
+        "folders": [],
+        "items": [
+          {
+            "id": "s1",
+            "name": "web-1",
+            "host": "web1.example.com",
+            "port": 2222,
+            "user": "deploy",
+            "localFolder": null,
+            "remoteFolder": "/srv/www",
+            "privateKeyFile": "/home/me/.ssh/id_ed25519",
+            "proxyType": 0,
+            "proxyHost": null,
+            "proxyPort": 8080,
+            "useJumpHosts": true,
+            "jumpType": "TcpForwarding",
+            "jumpHosts": [
+              {
+                "id": "j1",
+                "host": "192.0.2.10",
+                "port": 22,
+                "user": "ops",
+                "password": null,
+                "keypath": null
+              }
+            ],
+            "portForwardingRules": [
+              {
+                "type": "Local",
+                "host": "127.0.0.1",
+                "sourcePort": 8080,
+                "targetPort": 80,
+                "bindHost": "127.0.0.1"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "items": []
+  },
+  "lastSelection": "s1"
+}

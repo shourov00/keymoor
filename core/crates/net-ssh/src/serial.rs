@@ -1,24 +1,10 @@
 use crate::pty::pty_pair;
-use crate::{NetError, PtyEvent, PtyInput, PtyStream, Result};
+use crate::{NetError, PtyEvent, PtyInput, PtyStream, Result, SerialOptions};
 use serialport::{DataBits, FlowControl, Parity, StopBits};
 use std::io::{ErrorKind, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-
-#[derive(Clone, Debug)]
-pub struct SerialOptions {
-    pub device: String,
-    pub baud: u32,
-    /// 5 to 8.
-    pub data_bits: u8,
-    /// `none`, `even` or `odd`.
-    pub parity: String,
-    /// 1 or 2.
-    pub stop_bits: u8,
-    /// `none`, `software` or `hardware`.
-    pub flow_control: String,
-}
 
 pub fn serial_ports() -> Vec<String> {
     let mut v: Vec<_> = serialport::available_ports().unwrap_or_default().into_iter().map(|p| p.port_name).collect();

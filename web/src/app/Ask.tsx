@@ -1,4 +1,4 @@
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { KeyRound, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Question } from "../core/types";
 import { Button, Dialog, Input, Switch } from "../ui";
@@ -97,6 +97,20 @@ function Conflict({ q: { info }, done }: P<"conflict">) {
     </Form>
   );
 }
+function Pin({ q, done }: P<"pin">) {
+  const [pin, set] = useState("");
+  return (
+    <Form onSubmit={() => pin && done(pin)} foot={<><Button onClick={() => done(null)}>Cancel</Button><Button type="submit" kind="primary" disabled={!pin}>Continue</Button></>}>
+      <h2>PIN of your security key</h2>
+      <Input label="PIN" value={pin} onChange={set} secret autoFocus error={q.wrong && !pin ? "This PIN is wrong. The key locks itself after a few wrong ones." : null} />
+    </Form>
+  );
+}
+const Touch = ({ done }: P<"touch">) => (
+  <Form onSubmit={() => {}} foot={<Button onClick={() => done(null)}>Cancel</Button>}>
+    <div className="row"><KeyRound size={22} color="var(--accent)" /><div className="col"><h2>Touch your security key</h2><p className="soft">Plug it in first if it is not there yet.</p></div></div>
+  </Form>
+);
 export function Ask({ question: q, done }: { question: Question; done: (a: unknown) => void }) {
   switch (q.ask) {
     case "host_key": return <HostKey {...{ q, done }} />;
@@ -104,6 +118,9 @@ export function Ask({ question: q, done }: { question: Question; done: (a: unkno
     case "password": return <Secret title={`Password for ${q.user} on ${q.host}`} label="Password" failed={q.failed} wrong="The server did not accept this password." done={done} />;
     case "passphrase": return <Secret title={`Unlock the key “${q.key}”`} label="Passphrase" failed={q.failed} wrong="This passphrase does not open the key." done={done} />;
     case "questions": return <Questions {...{ q, done }} />;
+    case "pin": return <Pin {...{ q, done }} />;
+    case "touch": return <Touch {...{ q, done }} />;
+    case "security_key": return null;
     case "conflict": return <Conflict {...{ q, done }} />;
   }
 }

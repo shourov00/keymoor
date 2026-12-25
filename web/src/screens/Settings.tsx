@@ -1,14 +1,15 @@
 import { Download, FileDown, KeyRound, LogOut, MonitorSmartphone, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { lockChoices } from "../app/Gate";
-import { ago, attempt, closeDialog, confirm, core, defaultTheme, library, openDialog, pick, preferences, report, save, setPreference, toast, useItems, usePreference, vault, type Preferences } from "../app/core";
+import { ago, attempt, closeDialog, confirm, core, defaultTheme, library, openDialog, pick, preferences, save, setPreference, toast, useItems, usePreference, vault, type Preferences } from "../app/core";
 import { shortcuts, shortcutText } from "../app/sessions";
 import { useStore } from "../app/store";
 import { hub, type HubSession } from "../core/hub";
 import type { HighlightRule, Theme } from "../core/types";
 import { product, shellApp } from "../product";
 import { Button, Dialog, IconButton, Input, Segments, Select, Switch } from "../ui";
-import { ImportDialog } from "./Import";
+import { AssistantSettings } from "./Assistant";
+import { ExportDialog, ImportDialog } from "./Import";
 import { Header } from "./parts";
 import { Devices } from "./Devices";
 import { SecurityCheck } from "./Security";
@@ -164,16 +165,6 @@ function LogSettings() {
   };
   return on === undefined ? null : <Switch label="Save session logs" hint="The last session of every host is kept, and every session with a bookmark. A host can be left out in its own settings." value={on} onChange={(v) => void change(v)} />;
 }
-async function exportHosts(kind: "csv" | "ssh") {
-  if (kind === "csv") {
-    const text = await attempt(core.data<string>("export_csv", { flag: false }));
-    if (text !== undefined) save(new Blob([text], { type: "text/csv" }), "hosts.csv");
-  } else {
-    const text = await attempt(core.data<string>("export_ssh_config"));
-    if (text !== undefined) save(new Blob([text], { type: "text/plain" }), "config");
-  }
-}
-
 export function Settings() {
   const p = useStore(preferences, (p) => p);
   const { status } = useStore(vault, (v) => v);
@@ -220,6 +211,7 @@ export function Settings() {
         <Toggle name="keepHistory" label="Keep the commands I run" />
         <Toggle name="notifyWhenDone" label="Tell me when a long command is done" hint="While this tab is in the background." />
       </Part>
+      <Part name="Assistant"><AssistantSettings /></Part>
       <Part name="Logs" about="What was on the screen of a terminal, encrypted like the rest of the vault."><LogSettings /></Part>
       <Part name="Vault" about="Everything in it is encrypted before it is stored.">
         <div className="row"><span className="grow">{status.password ? "Protected by a password" : `No password: this ${product.here} opens it by itself`}</span><Button icon={KeyRound} onClick={() => openDialog(<PasswordDialog has={status.password} />)}>{status.password ? "Change" : "Set password"}</Button></div>
@@ -229,9 +221,8 @@ export function Settings() {
       <Part name="Security check" about="What could be safer in your vault."><SecurityCheck /></Part>
       <Part name="Sync" about="The same vault on every device you sign in on."><SyncSettings /></Part>
       <Part name="Devices" about="Where you are signed in with Google, and what happened there."><Devices /></Part>
-      <Part name="Hosts from and to other apps">
-        <div className="row wrap"><Button icon={FileDown} onClick={() => openDialog(<ImportDialog />)}>Import</Button><Button icon={Download} onClick={() => void exportHosts("csv").catch(report)}>Save as CSV</Button><Button icon={Download} onClick={() => void exportHosts("ssh").catch(report)}>Save as SSH config</Button></div>
-        <p className="small faint">Saved files hold no passwords.</p>
+      <Part name="Hosts from and to other apps" about="PuTTY, Termius, WinSCP, FileZilla, MobaXterm and many more.">
+        <div className="row wrap"><Button icon={FileDown} onClick={() => openDialog(<ImportDialog />)}>Import</Button><Button icon={Download} onClick={() => openDialog(<ExportDialog />)}>Export</Button></div>
       </Part>
       {!shellApp && <Part name="Signed-in browsers" about="Who may use this hub to reach your servers."><Browsers /></Part>}
       <Part name="Keyboard"><dl className="keys">{shortcuts.map((s) => <div key={s.name}><dt>{s.name}</dt><dd><kbd>{shortcutText(s)}</kbd></dd></div>)}</dl></Part>

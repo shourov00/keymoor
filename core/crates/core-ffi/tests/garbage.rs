@@ -56,6 +56,17 @@ fn keyring() -> &'static (Vec<u8>, RecipientSecret) {
     })
 }
 
+fn samples() -> Vec<Vec<u8>> {
+    fn walk(at: std::path::PathBuf, out: &mut Vec<Vec<u8>>) {
+        for e in std::fs::read_dir(at).unwrap().map(|e| e.unwrap().path()) {
+            if e.is_dir() { walk(e, out) } else { out.push(std::fs::read(e).unwrap()) }
+        }
+    }
+    let mut out = vec![];
+    walk(concat!(env!("CARGO_MANIFEST_DIR"), "/../import-core/tests/apps").into(), &mut out);
+    out
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 1500, failure_persistence: None, ..Default::default() })]
 
@@ -63,19 +74,20 @@ proptest! {
     fn imported_files(which in 0..7usize, seed in prop::sample::select(vec![CONFIG, KNOWN, PUTTY, MOBA, CRT, CSV, THEME]).prop_flat_map(|s| damaged(s.into()))) {
         let t = import_core::decode(&seed);
         match which {
-            0 => {
-                let d = tempfile::tempdir().unwrap();
-                std::fs::write(d.path().join("config"), &t).unwrap();
-                // Includes itself, which must end.
-                std::fs::write(d.path().join("other"), "Include config\n").unwrap();
-                let _ = import_core::ssh_config(d.path(), "config");
-            }
             1 => { import_core::known_hosts(&t, &["example.com".into(), "[h]:2022".into()]); }
-            2 => { let _ = import_core::putty(&t); }
-            3 => { let _ = import_core::mobaxterm(&t); }
-            4 => { let _ = import_core::securecrt(&t); }
             5 => { let _ = import_core::csv(&t); }
+            // The second one makes a config include itself, which must end.
+            0..6 => { let _ = import_core::read(&[("config".into(), t.into()), ("other".into(), b"Include config\n".to_vec())].into(), None, &[]); }
             _ => { term_core::import_theme("x", &t); }
+        }
+    }
+
+    #[test]
+    fn files_of_other_programs(seed in prop::sample::select(samples()).prop_flat_map(damaged)) {
+        for password in [None, Some("x")] {
+            if let Ok((_, i)) = import_core::read(&[("a/b.ini".to_owned(), seed.clone())].into(), password, &[]) {
+                import_core::export(&i, import_core::ExportFormat::Everything, true);
+            }
         }
     }
 

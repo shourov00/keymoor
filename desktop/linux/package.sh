@@ -30,7 +30,7 @@ Version: $version
 Architecture: $deb
 Maintainer: Fazley Rabbi <43615391+shourov00@users.noreply.github.com>
 Installed-Size: $(du -sk /pack | cut -f1)
-Depends: libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libc6 (>= 2.34), ca-certificates
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libc6 (>= 2.34), libudev1, ca-certificates
 Recommends: xdg-utils, xdg-user-dirs
 Section: net
 Priority: optional
@@ -48,7 +48,7 @@ Summary: $summary
 License: Apache-2.0
 URL: https://github.com/shourov00/kodescape-shell
 AutoReqProv: no
-Requires: webkit2gtk4.1, gtk3, glibc >= 2.34, ca-certificates
+Requires: webkit2gtk4.1, gtk3, glibc >= 2.34, systemd-libs, ca-certificates
 Recommends: xdg-utils, xdg-user-dirs
 %description
 Hosts, keys and snippets are kept in an encrypted vault on this computer.

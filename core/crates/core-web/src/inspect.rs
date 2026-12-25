@@ -66,6 +66,9 @@ enum Op {
         version: String,
     },
     WazuhRemove,
+    Hub,
+    HubAccess,
+    HubRemove,
 }
 
 #[wasm_bindgen]
@@ -75,7 +78,7 @@ impl Engine {
         let inspector = self.core.clone().inspect(host_id, Arc::new(Prompts::new(&self.page, id)));
         self.inspectors.borrow_mut().insert(id, Inspecting { inspector, watch: None });
     }
-    fn inspector(&self, id: u32) -> JsResult<Arc<Inspector>> {
+    pub(crate) fn inspector(&self, id: u32) -> JsResult<Arc<Inspector>> {
         self.inspectors.borrow().get(&id).map(|i| i.inspector.clone()).ok_or_else(|| failed("this server is closed"))
     }
     /// Starts live numbers, or changes how often they come. Nothing pauses them.
@@ -126,6 +129,9 @@ impl Engine {
             Op::Inventory => return json(&i.inventory().await.map_err(core_error)?),
             Op::Security => return json(&i.security().await.map_err(core_error)?),
             Op::SecurityQuick => return json(&i.security_quick().await.map_err(core_error)?),
+            Op::Hub => return json(&i.hub().await.map_err(core_error)?),
+            Op::HubAccess => return json(&i.hub_access().await.map_err(core_error)?),
+            Op::HubRemove => i.remove_hub().await,
             Op::Fix { fix } => i.fix_security(fix).await,
             Op::Block { address } => i.block_address(address).await,
             Op::Unblock { address } => i.unblock_address(address).await,

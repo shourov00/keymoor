@@ -71,7 +71,7 @@ See [Web version and monitor](Web-and-monitor.md). To build in your Firebase pro
 
 ```sh
 cd core && cargo test --workspace      # needs the programs listed in .github/workflows/core.yml
-(cd core && cargo build -p hub) && (cd web && npm run core && npm test)
+(cd core && cargo build -p hub && cargo build -p hub --features here --example app) && (cd web && npm run core && npm test)
 scripts/build-core.sh linux && swift test --package-path apple/Packages/AppLogic      # on Linux
 scripts/build-app.sh ipad && scripts/build-app.sh mac && scripts/test-app.sh          # walks through the app
 scripts/test-hub.sh                    # needs Docker: installs the hub on a server that is thrown away

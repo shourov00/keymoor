@@ -1,0 +1,16 @@
+{
+  "id": "c1",
+  "name": "web-1",
+  "host": "web1.example.com",
+  "port": 2222,
+  "user_name": "deploy",
+  "password": "OWNqLj1Le1edL22beyN0Lieupn6LdwOV",
+  "parent_id": "f1",
+  "conection_type": 100,
+  "authentication_type": 1,
+  "secret_key_id": "",
+  "proxy_id": "0",
+  "port_forwarding_list": [],
+  "description": "",
+  "delete_time": 0
+}

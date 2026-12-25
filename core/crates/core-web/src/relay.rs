@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use futures::{channel::mpsc, StreamExt};
 use js_sys::{ArrayBuffer, Uint8Array};
+use net_ssh::here::{link, Here, Msg};
 use net_ssh::{set_dialer, BoxStream, Dialer, NetError};
 use send_wrapper::SendWrapper;
 use std::sync::Arc;
@@ -140,8 +141,57 @@ async fn dial(address: String, host: String, port: u16) -> Result<BoxStream, Net
     Ok(Box::new(theirs))
 }
 
+/// One WebSocket to the app around the page. `address` is that of the relay, which is next to it.
+async fn here(address: String, question: serde_json::Value) -> Result<Here, NetError> {
+    let missing = || NetError::Other("this works only in the installed app".into());
+    let (socket, mut events) = open(&address).map_err(|_| missing())?;
+    let answer = loop {
+        match events.next().await {
+            Some(Event::Open) => socket.ws.send_with_str(&question.to_string()).map_err(|_| missing())?,
+            Some(Event::Text(t)) => break serde_json::from_str::<serde_json::Value>(&t).map_err(|_| missing())?,
+            Some(Event::Closed(4401)) => return Err(NetError::Refused("this window is not signed in any more; start the app again".into())),
+            Some(Event::Closed(_)) | None => return Err(missing()),
+            Some(Event::Data(_)) => {}
+        }
+    };
+    if let Some(why) = answer["error"].as_str() {
+        return Err(NetError::Refused(why.into()));
+    }
+    let (mut wire, out, input) = link();
+    spawn_local(async move {
+        loop {
+            tokio::select! {
+                e = events.next() => match e {
+                    Some(Event::Data(d)) => wire.arrived(Msg::Data(d)),
+                    Some(Event::Text(t)) => wire.arrived(Msg::Text(t)),
+                    Some(Event::Open) => {}
+                    Some(Event::Closed(_)) | None => return,
+                },
+                m = wire.outgoing.recv() => {
+                    let sent = match m {
+                        Some(Msg::Data(d)) => socket.ws.send_with_u8_array(&d),
+                        Some(Msg::Text(t)) => socket.ws.send_with_str(&t),
+                        None => break,
+                    };
+                    if sent.is_err() {
+                        return;
+                    }
+                }
+            }
+        }
+        while socket.ws.buffered_amount() > 0 && socket.ws.ready_state() == WebSocket::OPEN {
+            net_ssh::rt::sleep(Duration::from_millis(5)).await;
+        }
+    });
+    Ok(Here { answer, out, input })
+}
+
 #[async_trait]
 impl Dialer for Relay {
+    async fn here(&self, what: &str, question: serde_json::Value) -> Result<Here, NetError> {
+        let address = format!("{}/here/{what}", self.0.trim_end_matches("/relay"));
+        SendWrapper::new(here(address, question)).await
+    }
     async fn dial(&self, host: &str, port: u16) -> Result<BoxStream, NetError> {
         SendWrapper::new(dial(self.0.clone(), host.to_owned(), port)).await
     }

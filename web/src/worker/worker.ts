@@ -7,7 +7,7 @@ import type { TerminalOptions, VaultStatus } from "../core/types";
 import { Download, Folder, Upload, type Outside, type PageFiles } from "./outside";
 import { browserName } from "../core/hub";
 import { Sync } from "./sync";
-import { clear, load, openForDevice, sealForDevice, store, type Saved } from "./storage";
+import { clear, keepForDevice, load, openForDevice, store, type Saved } from "./storage";
 
 interface Port {
   post(m: ToPage, transfer?: Transferable[]): void;
@@ -16,6 +16,7 @@ interface Port {
 }
 const ports = new Set<Port>();
 const owner = new Map<number, Port>();
+let latest: Port | null = null;
 let lastId = 0;
 
 let engine: Engine | null = null;
@@ -74,7 +75,8 @@ const page = {
     port.post({ t: "output", id, data }, [data.buffer]);
   },
   ask(id: number, json: string): Promise<string | null> {
-    const port = owner.get(id);
+    // One without an owner is about the device: whoever sits at it answers.
+    const port = owner.get(id) ?? (id ? undefined : latest && ports.has(latest) ? latest : [...ports][0]);
     if (!port) return Promise.resolve(null);
     const q = ++lastQuestion;
     return new Promise((answer) => {
@@ -169,9 +171,9 @@ async function keepUnlocked() {
   if (!key || status.state !== "open") return;
   const until = saved.password && saved.lockAfter ? Date.now() + saved.lockAfter * 60_000 : 0;
   extended = Date.now();
-  saved.device = await sealForDevice(key, until);
-  await store({ device: saved.device });
+  saved.device = await keepForDevice(key, until);
 }
+const noKeyring = () => fail("failed", "This computer has no keyring to keep the vault's key in, so the vault needs a password. Choose one, or install GNOME Keyring or KWallet and start again.");
 setInterval(() => {
   if (status.state !== "open") return;
   void save();
@@ -190,13 +192,14 @@ async function lock() {
   setState("locked");
   await sync.close();
   // Terminals go on behind the lock; without any, nothing readable stays in memory.
-  if (!key && ![...owner.keys()].some((id) => terminals.has(id))) {
+  if (!key && ![...owner.keys()].some((id) => terminals.has(id) || tunnels.has(id))) {
     engine?.free();
     engine = null;
   }
 }
 
 const terminals = new Set<number>();
+const tunnels = new Set<number>();
 function own(port: Port): number {
   const id = ++lastId;
   port.owns.add(id);
@@ -207,6 +210,7 @@ function disown(id: number) {
   owner.get(id)?.owns.delete(id);
   owner.delete(id);
   terminals.delete(id);
+  tunnels.delete(id);
   undrawn.delete(id);
 }
 function core(): Engine {
@@ -228,9 +232,10 @@ const free: Record<string, (port: Port, ...a: any[]) => unknown> = {
   async create(_, password: string | null, lockAfter: number) {
     if (status.state !== "new") fail("failed", "There already is a vault in this browser.");
     const k = new_key();
-    saved = { lockAfter, password: password ? wrap_key(password, k) : undefined };
+    if (!password && !(saved.device = await keepForDevice(k, 0))) noKeyring();
+    saved = { ...saved, lockAfter, password: password ? wrap_key(password, k) : undefined };
     start(k);
-    await store(saved);
+    await store({ lockAfter: saved.lockAfter, password: saved.password });
     await keepUnlocked();
     await save();
   },
@@ -247,6 +252,7 @@ const free: Record<string, (port: Port, ...a: any[]) => unknown> = {
     engine?.free();
     engine = key = null;
     terminals.clear();
+    tunnels.clear();
     await writing;
     await clear();
     saved = {};
@@ -259,6 +265,7 @@ const calls: Record<string, (port: Port, ...a: any[]) => unknown> = {
   async setPassword(_, old: string | null, password: string | null) {
     if (saved.password) unwrap_key(old ?? "", saved.password);
     core();
+    if (!password && !(saved.device = await keepForDevice(key!, 0))) noKeyring();
     saved.password = password ? wrap_key(password, key!) : undefined;
     await store({ password: saved.password });
     await keepUnlocked();
@@ -292,6 +299,17 @@ const calls: Record<string, (port: Port, ...a: any[]) => unknown> = {
       throw e;
     }
   },
+  openLocal(port, options: object) {
+    const id = own(port);
+    try {
+      core().open_local_terminal(id, JSON.stringify(options));
+      terminals.add(id);
+      return id;
+    } catch (e) {
+      disown(id);
+      throw e;
+    }
+  },
   resize: (_, id: number, cols: number, rows: number) => core().terminal_resize(id, cols, rows),
   reconnect: (_, id: number) => core().terminal_reconnect(id),
   closeTerminal(_, id: number) {
@@ -308,6 +326,17 @@ const calls: Record<string, (port: Port, ...a: any[]) => unknown> = {
   upload: (_, id: number, name: string, data: Uint8Array) => core().terminal_upload(id, name, data),
   record: (_, id: number, on: boolean) => core().terminal_record(id, on),
   isRecording: (_, id: number) => core().terminal_is_recording(id),
+
+  startTunnel(port, id: number, rule: string) {
+    if (owner.get(id) !== port) fail("failed", "This port forwarding is closed.");
+    core().start_tunnel(id, rule);
+    tunnels.add(id);
+  },
+  stopTunnel(_, id: number) {
+    engine?.stop_tunnel(id);
+    disown(id);
+  },
+  tunnelStats: (_, id: number) => JSON.parse(core().tunnel_stats(id) ?? "null"),
 
   /** An id to ask questions under, for work without a terminal. */
   task: (port) => own(port),
@@ -355,6 +384,21 @@ const calls: Record<string, (port: Port, ...a: any[]) => unknown> = {
   sample: (_, id: number, seconds: number | null) => core().sample(id, seconds ?? undefined),
   sampleAgain: (_, id: number) => core().sample_again(id),
   inspectorDo: (_, id: number, op: object) => parsed(core().inspector_do(id, JSON.stringify(op))),
+  installHub: (_, id: number, program: Uint8Array) => parsed(core().install_hub(id, program)),
+  hubBuild: (_, program: Uint8Array) => core().hub_build(program),
+  openDoor(port, host: string, to: number) {
+    const id = own(port);
+    core().open_door(id, host, to);
+    return id;
+  },
+  async closeDoor(_, id: number) {
+    await engine?.close_door(id);
+    disown(id);
+  },
+  async askDoor(_, id: number, request: object, body: Uint8Array) {
+    const [status, headers, answer] = await core().ask_door(id, JSON.stringify(request), body);
+    return { status, headers: JSON.parse(headers), body: answer };
+  },
   followLog(port, id: number, source: unknown, lines: number) {
     const log = own(port);
     try {
@@ -370,8 +414,20 @@ const calls: Record<string, (port: Port, ...a: any[]) => unknown> = {
     disown(log);
   },
 
-  importPreview: (_, vault: string, format: string, file: Uint8Array) => JSON.parse(core().import_preview(vault, format, file)),
-  importSsh: (_, vault: string, files: Map<string, Uint8Array>) => JSON.parse(core().import_ssh(vault, files)),
+  importPreview: (_, vault: string, files: Map<string, Uint8Array>, password?: string) => JSON.parse(core().import_preview(vault, files, password)),
+  importTermius: (_, vault: string, key: string, files: Map<string, Uint8Array>) => JSON.parse(core().import_termius(vault, key, files)),
+  exportFiles(_, vault: string, format: string, secrets: boolean, password: string) {
+    if (secrets && saved.password) unwrap_key(password, saved.password);
+    const [name, data] = core().export_files(vault, format, secrets);
+    return { name, data };
+  },
+  suggestCommand: (_, key: string, request: string, context: object) => parsed(core().suggest_command(key, request, JSON.stringify(context))),
+  explainOutput: (_, key: string, question: string, context: object) => core().explain_output(key, question, JSON.stringify(context)),
+  async refreshCloud(_, account: string) {
+    const found = await parsed(core().refresh_cloud(account));
+    await save();
+    return found;
+  },
   async importFinish(_, vault: string) {
     core().import_finish(vault);
     await save();
@@ -389,6 +445,8 @@ function gone(port: Port) {
   ports.delete(port);
   for (const id of [...port.owns]) {
     if (terminals.has(id)) engine?.terminal_close(id);
+    if (tunnels.has(id)) engine?.stop_tunnel(id);
+    void engine?.close_door(id);
     engine?.close_files(id);
     engine?.close_inspector(id);
     engine?.close_log(id);
@@ -432,6 +490,7 @@ function attach(target: MessagePort | DedicatedWorkerGlobalScope) {
         port.post({ t: "event", kind: "vault", id: 0, value: { ...status } });
         break;
       case "call":
+        latest = port;
         used = Date.now();
         void call(port, m);
         break;
@@ -442,6 +501,7 @@ function attach(target: MessagePort | DedicatedWorkerGlobalScope) {
         break;
       }
       case "input":
+        latest = port;
         used = Date.now();
         if (status.state === "open") engine?.terminal_write(m.id, m.data);
         break;

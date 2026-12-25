@@ -16,8 +16,6 @@ required-features = ["generate"]
 
 [features]
 generate = ["uniffi/cli"]
-# Security keys on USB. Always there on macOS; elsewhere only to check that it compiles.
-usb-keys = ["dep:ctap-hid-fido2"]
 
 [dependencies]
 uniffi.workspace = true
@@ -28,7 +26,7 @@ net-ssh = { workspace = true, features = ["ffi"] }
 insight = { workspace = true, features = ["ffi"] }
 term-core = { workspace = true, features = ["ffi"] }
 web-clients = { workspace = true, features = ["ffi"] }
-import-core.workspace = true
+import-core = { workspace = true, features = ["ffi"] }
 web-time.workspace = true
 async-trait.workspace = true
 parking_lot.workspace = true
@@ -40,15 +38,13 @@ hex.workspace = true
 encoding_rs = "0.8"
 russh.workspace = true
 
-ctap-hid-fido2 = { version = "3.6", optional = true }
-
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "io-util"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-ctap-hid-fido2 = "3.6"
+usb-keys.workspace = true
 
 [dev-dependencies]
 server.workspace = true

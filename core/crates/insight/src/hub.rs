@@ -9,6 +9,7 @@ const START: &str = "export LC_ALL=C PATH=\"$PATH:/usr/sbin:/sbin\"\n\
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+#[derive(serde::Serialize)]
 pub struct HubOnServer {
     pub processor: String,
     pub problem: Option<String>,
@@ -18,6 +19,7 @@ pub struct HubOnServer {
 }
 #[derive(Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+#[derive(serde::Serialize)]
 pub struct HubAccess {
     pub port: u16,
     pub key: String,

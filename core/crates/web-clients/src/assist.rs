@@ -76,7 +76,13 @@ impl Assistant {
     pub fn new(api_key: &str) -> Result<Self, AssistError> {
         let key = api_key.trim();
         let service = match assistant_name(key) {
-            Some("Claude") => Service::Claude(Client::new(key).map_err(|_| AssistError::Key)?),
+            Some("Claude") => {
+                let client = Client::builder().api_key(key);
+                // The danger is a page that shows its maker's key to everybody. Here each user enters their own.
+                #[cfg(target_arch = "wasm32")]
+                let client = client.dangerously_allow_browser(true);
+                Service::Claude(client.build().map_err(|_| AssistError::Key)?)
+            }
             Some(_) => Service::OpenAi { http: reqwest::Client::new(), base: OPENAI.into(), key: key.into() },
             None => return Err(AssistError::Key),
         };

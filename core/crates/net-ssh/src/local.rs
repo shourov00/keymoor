@@ -1,24 +1,31 @@
-//! A shell on this Mac. Only in builds that run outside the App Store sandbox.
+//! A shell on this device. Only in builds that run outside the App Store sandbox.
 
 use crate::pty::pty_pair;
-use crate::{NetError, PtyEvent, PtyInput, PtySize, PtyStream, Result};
+use crate::{LocalOptions, NetError, PtyEvent, PtyInput, PtySize, PtyStream, Result};
 use portable_pty::{native_pty_system, CommandBuilder};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
-#[derive(Clone, Debug, Default)]
-pub struct LocalOptions {
-    /// The login shell when empty.
-    pub program: Option<String>,
-    pub args: Vec<String>,
-    pub directory: Option<PathBuf>,
-    pub env: Vec<(String, String)>,
-    pub size: PtySize,
-}
-
 fn size(z: PtySize) -> portable_pty::PtySize {
     portable_pty::PtySize { rows: z.rows, cols: z.cols, pixel_width: z.pixel_width, pixel_height: z.pixel_height }
+}
+
+#[cfg(not(windows))]
+fn own_shell(o: &LocalOptions) -> CommandBuilder {
+    let Some(start) = &o.start else { return CommandBuilder::new_default_prog() };
+    let mut c = CommandBuilder::new("/bin/sh");
+    c.args(["-c", start]);
+    c
+}
+#[cfg(windows)]
+fn own_shell(_: &LocalOptions) -> CommandBuilder {
+    // The current PowerShell if it is installed, or else the one that comes with Windows.
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let new = std::env::split_paths(&path).map(|p| p.join("pwsh.exe")).find(|p| p.is_file());
+    let mut c = CommandBuilder::new(new.unwrap_or("powershell.exe".into()));
+    c.arg("-NoLogo");
+    c
 }
 
 pub fn open_local(o: &LocalOptions) -> Result<PtyStream> {
@@ -30,14 +37,15 @@ pub fn open_local(o: &LocalOptions) -> Result<PtyStream> {
             c.args(&o.args);
             c
         }
-        None => CommandBuilder::new_default_prog(),
+        None => own_shell(o),
     };
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     for (k, v) in &o.env {
         cmd.env(k, v);
     }
-    if let Some(d) = o.directory.clone().or_else(|| std::env::var_os("HOME").map(PathBuf::from)) {
+    let home = || std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    if let Some(d) = o.directory.as_ref().map(PathBuf::from).filter(|d| d.is_dir()).or_else(home) {
         cmd.cwd(d);
     }
     let mut child = pair.slave.spawn_command(cmd).map_err(err)?;

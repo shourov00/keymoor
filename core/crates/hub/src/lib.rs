@@ -3,6 +3,8 @@
 mod access;
 pub mod embed;
 mod handoff;
+#[cfg(feature = "here")]
+mod here;
 mod relay;
 mod store;
 mod watch;
@@ -29,6 +31,8 @@ pub struct Config {
     /// The address people use, such as `https://hub.example.com`. Empty when used on one machine.
     pub public_url: Option<String>,
     pub relay_to_itself: Option<bool>,
+    /// Inside an app, whose page may then use this device. Only with the feature `here`.
+    pub app: bool,
 }
 impl Config {
     pub fn from_env() -> Result<Self, String> {
@@ -43,6 +47,7 @@ impl Config {
             web: var("HUB_WEB").unwrap_or("web/dist".into()).into(),
             public_url,
             relay_to_itself: var("HUB_RELAY_TO_ITSELF").map(|v| v == "1" || v == "true"),
+            app: false,
         })
     }
 }
@@ -93,6 +98,8 @@ pub struct Hub {
     attempts: access::Attempts,
     watch: watch::Watch,
     handoff: handoff::Handoff,
+    #[cfg(feature = "here")]
+    here: here::Here,
     ended: tokio::sync::broadcast::Sender<String>,
 }
 
@@ -102,7 +109,18 @@ impl Hub {
         let key = access::Key::load(&config.data)?;
         let db = store::open(&config.data.join("hub.db"))?;
         let watch = watch::Watch::new(&db)?;
-        Ok(Arc::new(Self { config, local, db: Mutex::new(db), key, watch, handoff: Default::default(), attempts: Default::default(), ended: tokio::sync::broadcast::channel(64).0 }))
+        Ok(Arc::new(Self {
+            config,
+            local,
+            db: Mutex::new(db),
+            key,
+            watch,
+            handoff: Default::default(),
+            #[cfg(feature = "here")]
+            here: Default::default(),
+            attempts: Default::default(),
+            ended: tokio::sync::broadcast::channel(64).0,
+        }))
     }
     pub fn address(&self) -> String {
         self.config.public_url.clone().unwrap_or_else(|| {
@@ -140,6 +158,10 @@ pub fn router(hub: Arc<Hub>) -> Router {
     // These have their content's hash in their name. A missing one is one of an older version.
     let assets = ServeDir::new(hub.config.web.join("assets")).precompressed_br().precompressed_gzip();
     let set = |name: HeaderName, value: &'static str| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
+    #[cfg(feature = "here")]
+    let here = if hub.config.app { here::routes() } else { Router::new() };
+    #[cfg(not(feature = "here"))]
+    let here = Router::new();
     let api = Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/session", get(access::session).post(access::sign_in).delete(access::sign_out))
@@ -151,6 +173,7 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/handoff/answer", post(handoff::answer))
         .route("/ping", post(|_: access::User, State(_): State<Arc<Hub>>| async { StatusCode::NO_CONTENT }))
         .merge(watch::routes())
+        .merge(here)
         .fallback(|| async { Error::NotFound })
         .layer(DefaultBodyLimit::max(1 << 20))
         .layer(set(header::CACHE_CONTROL, "no-store"));
@@ -164,7 +187,7 @@ pub fn router(hub: Arc<Hub>) -> Router {
             header::CONTENT_SECURITY_POLICY,
             "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://apis.google.com; style-src 'self' 'unsafe-inline'; \
              img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; \
-             connect-src 'self' https://*.googleapis.com https://api.anthropic.com https://api.pwnedpasswords.com; frame-src https://*.firebaseapp.com; \
+             connect-src 'self' https://*.googleapis.com https://api.anthropic.com https://api.openai.com https://api.pwnedpasswords.com; frame-src https://*.firebaseapp.com; \
              base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         ))
         .layer(set(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))

@@ -1,8 +1,10 @@
 import { devices, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test as base, type Hub, type Sshd } from "./world";
+import { addHost, dialog, inspector, mac, nav, open, prompt, shows } from "./steps";
+import { expect, Hub, test as base } from "./world";
 
 const test = base.extend<{ app: Page }>({
   app: async ({ page, hub }, use) => {
@@ -17,42 +19,6 @@ const test = base.extend<{ app: Page }>({
     expect(wrong).toEqual([]);
   },
 });
-const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name, exact: true }).click();
-const dialog = (page: Page) => page.getByRole("dialog");
-const inspector = (page: Page) => page.getByRole("complementary");
-const screen = (page: Page, i = 0) =>
-  page.evaluate((i) => {
-    const b = window.testing.sessions()[i]?.term.buffer.active;
-    return b ? Array.from({ length: b.length }, (_, y) => b.getLine(y)!.translateToString(true)).join("\n").trimEnd() : "";
-  }, i);
-const shows = (page: Page, text: string | RegExp, i = 0) => expect.poll(() => screen(page, i)).toMatch(text);
-const mac = process.platform === "darwin";
-const prompt = /[#$%] ?$/;
-
-async function addHost(page: Page, sshd: Sshd, name = "box") {
-  await nav(page, "Hosts");
-  await page.getByRole("button", { name: "New host" }).first().click();
-  const f = inspector(page);
-  await f.getByLabel("Address").fill("127.0.0.1");
-  await f.getByLabel("Port", { exact: true }).fill(String(sshd.port));
-  await f.getByLabel("Name", { exact: true }).fill(name);
-  await f.getByLabel("Username", { exact: true }).fill(sshd.user);
-  if ((await f.getByLabel("Key", { exact: true }).locator("option").count()) < 3) {
-    await f.getByLabel("Key", { exact: true }).selectOption("new");
-    await dialog(page).getByRole("radio", { name: "Import" }).click();
-    await dialog(page).getByLabel("Name").fill("test key");
-    await dialog(page).getByLabel("Private key").fill(sshd.privateKey);
-    await dialog(page).getByRole("button", { name: "Import" }).click();
-    await expect(dialog(page)).toHaveCount(0);
-  } else await f.getByLabel("Key", { exact: true }).selectOption({ label: "test key" });
-}
-async function open(page: Page, sshd: Sshd) {
-  await addHost(page, sshd);
-  await page.getByRole("button", { name: "Save and connect" }).click();
-  await page.getByRole("button", { name: "Trust and connect" }).click();
-  await shows(page, prompt);
-}
-
 test("a host is made, used, changed and deleted", async ({ app, sshd }) => {
   await open(app, sshd);
   await app.keyboard.type("echo $((6*7))-ok\n");
@@ -357,9 +323,8 @@ test("the vault with a password: locks, opens, moves to another browser as a bac
 
 test("import, themes, look and a log", async ({ app, sshd }) => {
   await app.getByRole("button", { name: "Import" }).click();
-  await dialog(app).getByLabel("From").selectOption("csv");
   const chooser = app.waitForEvent("filechooser");
-  await dialog(app).getByRole("button", { name: "Choose file" }).click();
+  await dialog(app).getByRole("button", { name: "Choose files" }).click();
   await (await chooser).setFiles({ name: "h.csv", mimeType: "text/csv", buffer: Buffer.from("name,address,username,group\nalpha,10.0.0.1,me,Lab\nbeta,10.0.0.2,me,Lab\n") });
   await dialog(app).getByText(/2 hosts/).waitFor();
   await dialog(app).getByRole("button", { name: "Import" }).click();
@@ -431,4 +396,33 @@ test("a new browser needs the hub's key", async ({ page, hub }: { page: Page; hu
   await page.getByLabel("Key or address").fill(hub.signIn);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: /Welcome/ }).waitFor();
+});
+
+test("a browser that cannot keep a key asks for a password", async ({ page }) => {
+  // What WebKit on Linux does without a keyring.
+  const web = mkdtempSync(join(tmpdir(), "site-"));
+  cpSync(process.env.TEST_SITE!, web, { recursive: true });
+  const worker = join(web, "assets", readdirSync(join(web, "assets")).find((f) => /^worker-.*\.js$/.test(f))!);
+  writeFileSync(worker, `const put = IDBObjectStore.prototype.put;
+IDBObjectStore.prototype.put = function (v, k) { if (v?.key instanceof CryptoKey) throw new DOMException("The object can not be cloned.", "DataCloneError"); return put.call(this, v, k); };
+${readFileSync(worker, "utf8")}`);
+  const hub = await Hub.start({ HUB_WEB: web });
+  try {
+    await page.goto(hub.signIn);
+    await page.getByRole("button", { name: "Continue without a password" }).click();
+    await page.getByText("This computer has no keyring").waitFor();
+    await page.getByLabel("Vault password").fill("correct horse");
+    await page.getByLabel("Repeat it").fill("correct horse");
+    await page.getByRole("button", { name: "Create vault" }).click();
+    await page.getByText("Add your first server").waitFor();
+    await page.evaluate(() => window.testing.core.create("host", { label: "kept", address: "kept.example.com" } as never));
+    await page.getByRole("button", { name: "Connect to kept" }).waitFor();
+    await page.reload();
+    await page.getByRole("textbox", { name: "Vault password" }).fill("correct horse");
+    await page.getByRole("button", { name: "Unlock" }).click();
+    await page.getByRole("button", { name: "Connect to kept" }).waitFor();
+  } finally {
+    await hub.stop();
+    rmSync(web, { recursive: true, force: true });
+  }
 });

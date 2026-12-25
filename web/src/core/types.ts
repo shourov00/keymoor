@@ -24,6 +24,8 @@ export interface Settings {
   startup_snippet_id: string | null;
   startup_command: string | null;
   tmux_session: string | null;
+  mosh_command: string | null;
+  mosh_ports: string | null;
   agent_command: string | null;
   telnet_port: number | null;
   telnet_username: string | null;
@@ -55,6 +57,36 @@ export interface Host extends Settings {
   favorite: boolean;
   icon: string | null;
   sort_order: number;
+  serial_device: string | null;
+  serial: SerialSettings | null;
+}
+export interface SerialSettings { baud_rate: number; data_bits: number; stop_bits: number; parity: "none" | "odd" | "even"; flow_control: "none" | "software" | "hardware" }
+export interface PortRule {
+  label: string;
+  kind: "local" | "remote" | "dynamic";
+  host_id: string;
+  bind_address: string;
+  bind_port: number;
+  target_host: string;
+  target_port: number;
+  auto_start: boolean;
+}
+export type ForwardState =
+  | { type: "connecting" }
+  | { type: "active"; port: number }
+  | { type: "waiting"; reason: string; seconds: number }
+  | { type: "stopped"; reason: string | null };
+export interface TunnelStats { open: number; total: number; sent: number; received: number }
+export interface CloudAccount {
+  label: string;
+  provider: "aws" | "digital_ocean" | "azure";
+  region: string;
+  client_id: string;
+  secret: string | null;
+  tenant_id: string;
+  subscription_id: string;
+  use_private_ip: boolean;
+  group_id: string | null;
 }
 export interface Group extends Settings {
   label: string;
@@ -75,6 +107,7 @@ export interface SshKey {
   has_passphrase?: boolean;
   certificate: string | null;
   storage: "vault" | "secure_enclave" | "security_key";
+  require_biometrics?: boolean;
 }
 export interface Snippet {
   label: string;
@@ -143,6 +176,8 @@ export interface Values {
   snippet: Snippet;
   snippet_folder: SnippetFolder;
   known_host: KnownHost;
+  port_rule: PortRule;
+  cloud_account: CloudAccount;
   workspace: Workspace;
   theme: Theme;
   session_log: SessionLog;
@@ -188,7 +223,10 @@ export type Question =
   | { ask: "password"; user: string; host: string; failed: boolean }
   | { ask: "passphrase"; key: string; failed: boolean }
   | { ask: "questions"; name: string; instructions: string; prompts: { text: string; echo: boolean }[] }
-  | { ask: "conflict"; info: ConflictInfo };
+  | { ask: "conflict"; info: ConflictInfo }
+  | { ask: "security_key"; request: { application: string; key_handle: number[]; data: number[]; require_pin: boolean } }
+  | { ask: "pin"; wrong: boolean }
+  | { ask: "touch" };
 
 export interface FileEntry {
   name: string;
@@ -218,10 +256,17 @@ export type Conflict = "ask" | "overwrite" | "if_newer" | "keep_both" | "skip";
 export interface Suggestion { kind: string; title: string; detail: string; erase: number; insert: string }
 export interface HighlightRule { name: string; pattern: string; color: string; ignore_case: boolean; enabled: boolean }
 export interface KeyInfo { algorithm: string; public_key: string; private_key: string; fingerprint: string; comment: string }
+export interface ImportSource { name: string; hint: string }
+export interface ExportTarget { format: string; name: string; hint: string }
 export interface ImportSummary {
+  apps: string[];
+  /** Passwords are missing: the other program protects them with one of its own. */
+  locked: boolean;
   hosts: string[];
   groups: number;
   keys: number;
+  identities: number;
+  snippets: number;
   rules: number;
   known_hosts: number;
   already_there: number;
@@ -321,6 +366,9 @@ export interface Service { name: string; description: string; state: string; det
 export interface Container { id: string; name: string; image: string; state: string; status: string; ports: string; project: string; cpu: number | null; memory: string }
 export interface OpenPort { protocol: string; address: string; port: number; program: string; public: boolean }
 export interface Inventory { services: Service[]; has_services: boolean; containers: Container[]; has_containers: boolean; containers_closed: boolean; ports: OpenPort[] }
+/** `problem` says why the monitor cannot be put on this server. */
+export interface HubOnServer { processor: string; problem: string | null; build: string | null; port: number | null; running: boolean }
+export interface HubAccess { port: number; key: string }
 export type PowerAction = "start" | "stop" | "restart";
 export interface Account { name: string; uid: number; shell: string; admin: boolean; no_password: boolean }
 export interface AllowedKey { user: string; kind: string; bits: number; fingerprint: string; comment: string }

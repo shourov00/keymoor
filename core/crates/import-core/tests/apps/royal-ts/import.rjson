@@ -1,0 +1,29 @@
+{
+  "Name": "Sample",
+  "Objects": [
+    {
+      "Type": "Folder",
+      "Name": "Production",
+      "Objects": [
+        {
+          "Type": "TerminalConnection",
+          "TerminalConnectionType": "SSH",
+          "Name": "web-1",
+          "ComputerName": "web1.example.com",
+          "Port": 2222,
+          "Username": "deploy",
+          "KeyFilePath": "/home/me/.ssh/id_ed25519"
+        },
+        {
+          "Type": "FileTransferConnection",
+          "FileTransferConnectionType": "SFTP",
+          "Name": "web-1 files",
+          "ComputerName": "web1.example.com",
+          "Port": 2222,
+          "Username": "deploy",
+          "Password": "sample-pass"
+        }
+      ]
+    }
+  ]
+}

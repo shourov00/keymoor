@@ -4,6 +4,9 @@ mkdir -p build/release
 # The page without anybody's own Firebase project from web/.env.local.
 build_page() {
   (cd web && VITE_FIREBASE_PROJECT= VITE_FIREBASE_KEY= npx vite build --outDir "../$1" --emptyOutDir --logLevel error)
+  # What the app puts on servers as their monitor.
+  mkdir -p "$1/monitor"
+  cp apple/App/Resources/Hub/hub-*.gz "$1/monitor/" || { echo "run scripts/build-hub.sh first" >&2; exit 1; }
 }
 
 # Ends the script if a folder holds the path of your home folder or an ID from Local.xcconfig.

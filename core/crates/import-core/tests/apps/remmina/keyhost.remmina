@@ -1,0 +1,12 @@
+[remmina]
+name=keyhost
+group=
+protocol=SFTP
+server=192.0.2.11
+username=ops
+password=.
+ssh_auth=1
+ssh_privatekey=/home/me/.ssh/id_ed25519
+ssh_tunnel_enabled=1
+ssh_tunnel_server=192.0.2.10:22
+ssh_tunnel_username=ops

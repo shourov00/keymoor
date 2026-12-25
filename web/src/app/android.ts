@@ -6,8 +6,15 @@ export interface Bridge {
   clipboard(): string;
   open(terminals: number): void;
   look(light: boolean): void;
+  textSize(): number;
 }
 export const android = (window as { kodescapeAndroid?: Bridge }).kodescapeAndroid;
+
+if (android) {
+  const size = () => { document.documentElement.style.fontSize = `${16 * android.textSize()}px`; };
+  size();
+  addEventListener("textsize", size);
+}
 
 /** The window of an Android app cannot download, so the file goes over in pieces. */
 export async function saveInDownloads(app: Bridge, blob: Blob, name: string): Promise<boolean> {

@@ -3,12 +3,8 @@ mod alive;
 mod agent;
 mod client;
 mod error;
-#[cfg(not(target_arch = "wasm32"))]
 mod forward;
-#[cfg(target_arch = "wasm32")]
-#[path = "forward_web.rs"]
-mod forward;
-#[cfg(not(target_arch = "wasm32"))]
+pub mod here;
 mod mosh;
 pub mod rt;
 pub mod keys;
@@ -20,9 +16,9 @@ mod telnet;
 mod transfer;
 mod transport;
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod local;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod serial;
 
 pub use agent::{AgentKey, BuiltInAgent};
@@ -32,14 +28,16 @@ pub use client::{
 };
 pub use error::{NetError, Result};
 #[cfg(not(target_arch = "wasm32"))]
+pub use forward::listen;
 pub use forward::{Connector, ForwardKind, ForwardRule, ForwardState, ForwardStats, Tunnel};
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-pub use local::{open_local, LocalOptions};
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+pub use local::open_local;
 #[cfg(not(target_arch = "wasm32"))]
-pub use mosh::{connect_mosh, open_mosh, MoshOptions};
-pub use pty::{persistent_command, PtyEvent, PtyInput, PtySize, PtyStream, ShellOptions};
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-pub use serial::{open_serial, serial_ports, SerialOptions};
+pub use mosh::connect_mosh;
+pub use mosh::{open_mosh, MoshOptions};
+pub use pty::{persistent_command, LocalOptions, PtyEvent, PtyInput, PtySize, PtyStream, SerialOptions, ShellOptions};
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+pub use serial::{open_serial, serial_ports};
 pub use session::{Opener, SessionEvents, SessionState, TerminalSession};
 pub use sftp::{DiskSpace, FileEntry, FileKind, SftpClient};
 pub use signer::{ExternalSigner, SignatureParts};

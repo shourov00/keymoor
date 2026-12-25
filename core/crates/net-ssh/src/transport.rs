@@ -29,6 +29,8 @@ pub struct ProxySpec {
 #[async_trait::async_trait]
 pub trait Dialer: Send + Sync {
     async fn dial(&self, host: &str, port: u16) -> Result<BoxStream>;
+    /// Only inside an app that brings the page.
+    async fn here(&self, what: &str, question: serde_json::Value) -> Result<crate::here::Here>;
 }
 #[cfg(target_arch = "wasm32")]
 static DIALER: parking_lot::RwLock<Option<std::sync::Arc<dyn Dialer>>> = parking_lot::RwLock::new(None);
@@ -37,10 +39,13 @@ pub fn set_dialer(d: std::sync::Arc<dyn Dialer>) {
     *DIALER.write() = Some(d);
 }
 #[cfg(target_arch = "wasm32")]
+pub(crate) fn dialer() -> Result<std::sync::Arc<dyn Dialer>> {
+    DIALER.read().clone().ok_or_else(|| NetError::Offline("the relay is not set up".into()))
+}
+#[cfg(target_arch = "wasm32")]
 pub(crate) async fn dial_tcp(host: &str, port: u16, timeout: Duration) -> Result<BoxStream> {
     let host = host.trim_start_matches('[').trim_end_matches(']');
-    let d = DIALER.read().clone().ok_or_else(|| NetError::Offline("the relay is not set up".into()))?;
-    crate::rt::timeout(timeout, d.dial(host, port)).await.map_err(|_| NetError::Timeout(format!("{host}:{port}")))?
+    crate::rt::timeout(timeout, dialer()?.dial(host, port)).await.map_err(|_| NetError::Timeout(format!("{host}:{port}")))?
 }
 
 /// Connects to the first address that answers, giving each a short head start over the next so a

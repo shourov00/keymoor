@@ -265,15 +265,19 @@ fn local_shell_has_suggestions_too() {
 fn imports_and_exports() {
     let w = world();
     let csv = b"Label,Address,Group,Port\none,1.1.1.1,Lab,22\ntwo,2.2.2.2,Lab,2222\n".to_vec();
-    let p = w.core.preview_import(PERSONAL.into(), ImportFormat::Csv, csv.clone()).unwrap();
-    assert_eq!((p.summary().hosts.len(), p.summary().groups), (2, 1));
+    let files = std::collections::HashMap::from([("hosts.csv".to_owned(), csv)]);
+    let p = w.core.preview_import(PERSONAL.into(), files.clone(), None).unwrap();
+    assert_eq!((p.summary().apps, p.summary().hosts.len(), p.summary().groups), (vec!["CSV".to_owned()], 2, 1));
     assert!(w.core.hosts(None).unwrap().is_empty());
     w.core.finish_import(PERSONAL.into(), p).unwrap();
     assert_eq!(w.core.hosts(None).unwrap().len(), 2);
-    let again = w.core.preview_import(PERSONAL.into(), ImportFormat::Csv, csv).unwrap();
+    let again = w.core.preview_import(PERSONAL.into(), files, None).unwrap();
     assert_eq!((again.summary().hosts.len(), again.summary().already_there), (0, 2));
-    assert!(w.core.export_ssh_config(PERSONAL.into()).unwrap().contains("Port 2222"));
-    assert!(w.core.export_csv(PERSONAL.into(), false).unwrap().contains("Lab,two"));
+    let export = |format| String::from_utf8(w.core.export_files(PERSONAL.into(), format, false).unwrap().data).unwrap();
+    assert!(export(import_core::ExportFormat::SshConfig).contains("Port 2222"));
+    assert!(export(import_core::ExportFormat::Csv).contains("Lab,two"));
+    let all = w.core.export_files(PERSONAL.into(), import_core::ExportFormat::Everything, true).unwrap();
+    assert_eq!((all.name.as_str(), all.private), ("kodescape-shell.zip", true));
 }
 
 #[test]

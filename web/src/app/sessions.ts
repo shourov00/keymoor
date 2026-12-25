@@ -1,14 +1,12 @@
 // Terminals live outside of React, so moving a pane never redraws or loses one.
-import { FitAddon } from "@xterm/addon-fit";
-import { SearchAddon } from "@xterm/addon-search";
-import { Unicode11Addon } from "@xterm/addon-unicode11";
-import { WebLinksAddon } from "@xterm/addon-web-links";
-import { WebglAddon } from "@xterm/addon-webgl";
-import { Terminal, type ITheme } from "@xterm/xterm";
+import type { WebglAddon } from "@xterm/addon-webgl";
+import type { ITheme, Terminal } from "@xterm/xterm";
 import type { TerminalLink } from "../core/client";
 import type { Host, Question, SessionState, Settings, ShellEvent, Suggestion, Theme } from "../core/types";
+import { shellApp } from "../product";
 import { android } from "./android";
 import { attempt, confirm, core, defaultTheme, find, isMac, library, look, overlay, preferences, refreshRecent, report, themeNamed, title, toast, vault } from "./core";
+import { here } from "./here";
 import { insert, leaves, map, neighbour, remove, type Tree } from "./layout";
 import { Store } from "./store";
 import { typeOnAndroid } from "./typing";
@@ -36,6 +34,9 @@ export interface SessionView {
 }
 export interface OpenOptions { command?: string; directory?: string; startup?: string }
 
+/** A shell of this computer is a host without an address. */
+const thisComputer = { label: "This computer", address: "", tags: [], notes: "", favorite: false, icon: shellApp, sort_order: 0 } as unknown as Host;
+
 let last = 0;
 
 export const palette = (t: Theme): ITheme => {
@@ -46,13 +47,19 @@ export const palette = (t: Theme): ITheme => {
   };
 };
 
+let kit: typeof import("./xterm");
+let loading: Promise<unknown> | undefined;
+/** The terminal is almost half of the page's code, so it comes after the first screen. */
+export const loadTerminals = () => (loading ??= import("./xterm").then((k) => (kit = k), (e) => { loading = undefined; throw e; }));
+const whenLoaded = (f: () => void) => void (kit ? f() : loadTerminals().then(f, () => toast("The terminal could not be loaded. Try again.", { kind: "bad" })));
+
 export class Session {
   readonly id = ++last;
   readonly view: Store<SessionView>;
   readonly term: Terminal;
   readonly element = document.createElement("div");
-  readonly search = new SearchAddon();
-  private fit = new FitAddon();
+  readonly search = new kit.SearchAddon();
+  private fit = new kit.FitAddon();
   private gl: WebglAddon | null = null;
   private link: TerminalLink | null = null;
   private opening = false;
@@ -64,23 +71,24 @@ export class Session {
   theme: string | undefined;
   fontSize: number | undefined;
 
-  constructor(readonly hostId: string, readonly host: Host, readonly options: OpenOptions = {}) {
+  /** Without a host it is a shell of this computer. */
+  constructor(readonly hostId: string | null, readonly host: Host, readonly options: OpenOptions = {}) {
     this.view = new Store<SessionView>({
       title: "", state: { type: "connecting", attempt: 0 }, steps: [], banner: "", question: null, directory: null, running: null, lastExit: null,
       passwordPrompt: false, suggestions: [], chosen: -1, bell: false, recording: false, back: false, control: false, alt: false, searching: false, progress: null,
     });
     this.element.className = "terminal";
     const p = preferences.value;
-    this.term = new Terminal({
+    this.term = new kit.Terminal({
       allowProposedApi: true, scrollback: p.lineLimit, macOptionIsMeta: p.optionIsMeta, macOptionClickForcesSelection: true, cursorBlink: p.cursorBlinks,
       fontFamily: '"JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace', customGlyphs: true, rescaleOverlappingGlyphs: true, smoothScrollDuration: 0,
       rightClickSelectsWord: false,
     });
     this.term.loadAddon(this.fit);
     this.term.loadAddon(this.search);
-    this.term.loadAddon(new Unicode11Addon());
+    this.term.loadAddon(new kit.Unicode11Addon());
     this.term.unicode.activeVersion = "11";
-    this.term.loadAddon(new WebLinksAddon((e, uri) => { if (/^https?:/.test(uri) && (e.metaKey || e.ctrlKey || matchMedia("(pointer: coarse)").matches)) window.open(uri, "_blank", "noopener"); }));
+    this.term.loadAddon(new kit.WebLinksAddon((e, uri) => { if (/^https?:/.test(uri) && (e.metaKey || e.ctrlKey || matchMedia("(pointer: coarse)").matches)) window.open(uri, "_blank", "noopener"); }));
     this.term.onData((d) => this.typed(d));
     this.term.onBinary((d) => this.link?.write(Uint8Array.from(d, (c) => c.charCodeAt(0))));
     this.term.onResize(({ cols, rows }) => void this.link?.resize(cols, rows));
@@ -122,7 +130,7 @@ export class Session {
     }
     if (!this.gl) {
       try {
-        this.gl = new WebglAddon();
+        this.gl = new kit.WebglAddon();
         this.gl.onContextLoss(() => this.plain());
         this.term.loadAddon(this.gl);
       } catch {
@@ -384,7 +392,7 @@ function beep() {
 
 export interface Tab { id: number; tree: Tree<Session>; active: Session; broadcast: boolean; zoomed: boolean; name?: string; color?: string }
 export const tabs = new Store<{ all: Tab[]; active: number }>({ all: [], active: 0 });
-export type Section = "hosts" | "dashboard" | "monitor" | "files" | "snippets" | "keys" | "logs" | "settings";
+export type Section = "hosts" | "dashboard" | "monitor" | "files" | "forwarding" | "snippets" | "keys" | "logs" | "settings";
 export const place = new Store<{ view: "section" | "session"; section: Section; panel: "snippets" | "history" | null }>({ view: "section", section: "hosts", panel: null });
 
 /** Blue, green, orange, purple, cyan, yellow. Red comes last: it looks like something went wrong. */
@@ -430,9 +438,11 @@ function add(tree: Tree<Session>, more: Partial<Tab> = {}, show = true) {
   if (show) showTab(tab.id);
   remember();
 }
-export function connect(id: string, options: OpenOptions = {}) {
-  const h = find("host", id);
-  if (h) add({ leaf: new Session(id, h.value, options) });
+/** A saved host, or this computer. Nothing if there is no such host, or no shell here. */
+const hostOf = (id: string | null) => (id ? find("host", id)?.value : here.value.now?.shell ? thisComputer : undefined);
+export function connect(id: string | null, options: OpenOptions = {}) {
+  const h = hostOf(id);
+  if (h) whenLoaded(() => add({ leaf: new Session(id, h, options) }));
 }
 /** `user@address:port`, without saving the host first: it is found or added. */
 export async function connectTo(text: string) {
@@ -504,7 +514,7 @@ export function moveTab(id: number, before: number | null) {
   remember();
 }
 
-interface Kept { tree: Tree<{ host: string; directory: string | null }>; name?: string; color?: string }
+interface Kept { tree: Tree<{ host: string | null; directory: string | null }>; name?: string; color?: string }
 function remember() {
   const kept: Kept[] = tabs.value.all.map((t) => ({ tree: map(t.tree, (s) => ({ host: s.hostId, directory: s.view.value.directory })), name: t.name, color: t.color }));
   sessionStorage.setItem("tabs", JSON.stringify(kept));
@@ -517,12 +527,12 @@ export function restore() {
 }
 export function openLayout(tree: Kept["tree"], name?: string, more: Partial<Tab> = {}) {
   const known = (t: Kept["tree"]): Kept["tree"] | null => {
-    if ("leaf" in t) return find("host", t.leaf.host) ? t : null;
+    if ("leaf" in t) return hostOf(t.leaf.host) ? t : null;
     const [a, b] = [known(t.a), known(t.b)];
     return a && b ? { ...t, a, b } : (a ?? b);
   };
   const good = known(tree);
-  if (good) add(map(good, (l) => new Session(l.host, find("host", l.host)!.value, { directory: l.directory ?? undefined })), { name, ...more });
+  if (good) whenLoaded(() => add(map(good, (l) => new Session(l.host, hostOf(l.host)!, { directory: l.directory ?? undefined })), { name, ...more }));
 }
 
 for (const s of [preferences, look]) s.subscribe(() => sessions().forEach((x) => x.style()));

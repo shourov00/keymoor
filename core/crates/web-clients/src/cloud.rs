@@ -2,7 +2,9 @@ use hmac::{Hmac, KeyInit, Mac};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Duration;
+use web_time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, thiserror::Error)]
 pub enum CloudError {
@@ -54,6 +56,7 @@ impl CloudHost {
 pub struct CloudClient {
     http: reqwest::Client,
     base: Option<String>,
+    through: Option<String>,
 }
 impl Default for CloudClient {
     fn default() -> Self {
@@ -63,19 +66,36 @@ impl Default for CloudClient {
 
 impl CloudClient {
     pub fn new() -> Self {
+        let http = reqwest::Client::builder();
         // Redirects are not followed: requests carry credentials.
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(30)).redirect(reqwest::redirect::Policy::none());
-        Self { http: http.build().expect("TLS is available"), base: None }
+        #[cfg(not(target_arch = "wasm32"))]
+        let http = http.timeout(Duration::from_secs(30)).redirect(reqwest::redirect::Policy::none());
+        Self { http: http.build().expect("TLS is available"), base: None, through: None }
+    }
+    /// For a page, which the services do not answer: `address` passes on what follows it.
+    pub fn through(address: &str) -> Self {
+        Self { through: Some(address.trim_end_matches('/').into()), ..Self::new() }
     }
     #[doc(hidden)]
     pub fn with_base(base: &str) -> Self {
         Self { base: Some(base.into()), ..Self::new() }
     }
     fn url(&self, real: &str) -> String {
-        self.base.clone().unwrap_or_else(|| real.into())
+        match (&self.base, &self.through) {
+            (Some(b), _) => b.clone(),
+            (_, Some(t)) => format!("{t}/{}", real.trim_start_matches("https://")),
+            _ => real.into(),
+        }
     }
 
     pub async fn list(&self, p: &Provider) -> Result<Vec<CloudHost>> {
+        let work = self.list_all(p);
+        // In a browser everything runs on one thread.
+        #[cfg(target_arch = "wasm32")]
+        let work = send_wrapper::SendWrapper::new(work);
+        work.await
+    }
+    async fn list_all(&self, p: &Provider) -> Result<Vec<CloudHost>> {
         let mut all = match p {
             Provider::Aws { access_key, secret_key, session_token, regions } => {
                 let mut all = vec![];
@@ -165,7 +185,8 @@ impl CloudClient {
         let list = |what: &'static str, version: &'static str| {
             let token = &token;
             async move {
-                let base = self.url("https://management.azure.com");
+                const REAL: &str = "https://management.azure.com";
+                let base = self.url(REAL);
                 let mut url = format!("{base}/subscriptions/{}/providers/{what}?api-version={version}", encode(subscription));
                 let mut all: Vec<Value> = vec![];
                 loop {
@@ -174,6 +195,7 @@ impl CloudClient {
                     match text(&v["nextLink"]) {
                         // The token must only ever go to the service it is for.
                         Some(n) if n.starts_with(&format!("{base}/")) => url = n,
+                        Some(n) if n.starts_with(&format!("{REAL}/")) => url = self.url(&n),
                         _ => return Ok::<_, CloudError>(all),
                     }
                 }

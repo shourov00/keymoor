@@ -12,6 +12,8 @@ default = ["sqlcipher"]
 sqlcipher = ["rusqlite/bundled-sqlcipher"]
 # The hub itself encrypts nothing in its database.
 plain-sqlite = ["rusqlite/bundled"]
+# For an app that brings the page: what the page may do on this device. Off unless the app also sets `Config::app`.
+here = ["dep:net-ssh", "dep:import-core", "dep:windows-sys", "dep:secret-service", "dep:usb-keys"]
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
@@ -32,6 +34,8 @@ getrandom.workspace = true
 tracing.workspace = true
 tracing-subscriber = "0.3"
 insight.workspace = true
+net-ssh = { workspace = true, optional = true }
+import-core = { workspace = true, optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "system-proxy"] }
 hickory-resolver = "0.26"
 x509-parser = "0.18"
@@ -45,7 +49,18 @@ aes-gcm = "0.11"
 webpki-root-certs = "1"
 lettre = { version = "0.11", default-features = false, features = ["webpki-roots"] }
 
+[target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
+usb-keys = { workspace = true, optional = true }
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"], optional = true }
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "6", features = ["crypto-rust"], optional = true }
+
 [dev-dependencies]
 tempfile.workspace = true
 tokio-tungstenite = { version = "0.29", default-features = false }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+
+[[example]]
+name = "app"
+required-features = ["here"]

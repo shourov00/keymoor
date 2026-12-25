@@ -22,7 +22,7 @@ impl World {
         std::fs::write(web.join("index.html"), "<title>app</title>").unwrap();
         std::fs::create_dir(web.join("assets")).unwrap();
         std::fs::write(web.join("assets/a.js"), "1").unwrap();
-        let mut config = Config { listen: String::new(), data: dir.path().join("data"), web, public_url: None, relay_to_itself: None };
+        let mut config = Config { listen: String::new(), data: dir.path().join("data"), web, public_url: None, relay_to_itself: None, app: false };
         change(&mut config);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let local = listener.local_addr().unwrap();
@@ -47,7 +47,10 @@ impl World {
         (r.status(), r.json().await.unwrap_or_default())
     }
     pub async fn socket(&self, cookie: &str, origin: &str) -> Result<tokio_tungstenite::WebSocketStream<TcpStream>, u16> {
-        let mut r = format!("{}/api/relay", self.url.replace("http", "ws")).into_client_request().unwrap();
+        self.socket_at("/api/relay", cookie, origin).await
+    }
+    pub async fn socket_at(&self, path: &str, cookie: &str, origin: &str) -> Result<tokio_tungstenite::WebSocketStream<TcpStream>, u16> {
+        let mut r = format!("{}{path}", self.url.replace("http", "ws")).into_client_request().unwrap();
         r.headers_mut().insert("cookie", cookie.parse().unwrap());
         r.headers_mut().insert("origin", origin.parse().unwrap());
         let tcp = TcpStream::connect(self.url.trim_start_matches("http://")).await.unwrap();

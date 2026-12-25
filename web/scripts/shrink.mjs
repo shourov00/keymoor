@@ -14,7 +14,7 @@ const run = (tool, ...args) => execFileSync(join(import.meta.dirname, "../node_m
 const features = ["bulk-memory", "bulk-memory-opt", "mutable-globals", "nontrapping-float-to-int", "sign-ext", "reference-types", "multivalue"].map((f) => "--enable-" + f);
 const before = statSync(wasm).size;
 run("wasm-metadce", wasm, ...features, "--graph-file", graph, "-o", wasm + ".small");
-run("wasm-opt", wasm + ".small", ...features, "-O3", "--strip-debug", "--strip-producers", "-o", wasm);
+run("wasm-opt", wasm + ".small", ...features, "-Os", "--strip-debug", "--strip-producers", "-o", wasm);
 rmSync(graph);
 rmSync(wasm + ".small");
 console.log(`core: ${wanted.length} functions, ${(before / 1e6).toFixed(1)} MB → ${(statSync(wasm).size / 1e6).toFixed(1)} MB`);

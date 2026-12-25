@@ -18,17 +18,20 @@ The first public version, a beta, for Mac, Windows, Linux, Android, iPhone, iPad
 
 What is in it:
 
-- Terminals over SSH, Mosh, Telnet, serial and on this Mac, in tabs and split panes.
+- Terminals over SSH, Mosh, Telnet, serial and on this computer, in tabs and split panes.
 - SFTP in two panes with sortable columns, on a page of its own in the sidebar and by a folder button on every host.
 - Port forwarding, jump hosts, proxies, snippets, session logs.
+- Import from Termius and more than 20 other programs, and export in 14 formats.
 - A dashboard for Linux servers, with logs, web traffic, logins, services and a security page that fixes what it finds.
 - A monitor that runs on a server of yours and writes to you when something goes down or changes.
 - An encrypted vault, and sync through your own Firebase project.
-- The same screens in the browser and in the Windows, Linux and Android apps.
+- The same screens in the browser and in the Windows, Linux and Android apps, from a small phone to a 4K screen. Text has the size that is usual on each system and follows the text size set in the browser or on the phone.
 
 Known limits:
 
 - The Mac, iPhone and iPad files cannot sync through iCloud and have no widgets. Both need Apple's paid signature.
-- The Windows, Linux and Android apps have no port forwarding, Mosh, Telnet or local terminals.
+- Android has no local terminals, serial ports or security keys, and cannot read Termius directly.
+- In the browser there is no port forwarding, Mosh or assistant.
+- A Linux desktop without a keyring asks for the vault's password at every start.
 - iPhone, iPad and Android were tried in simulators only. The Windows app was tried with Wine only, without seeing its window.
 - Nobody outside the project has reviewed the encryption.

@@ -1,6 +1,6 @@
 import { Bookmark, BookmarkCheck, ChevronDown, ChevronUp, Copy, Download, Ellipsis, FileText, History, Play, ScrollText, SquareTerminal, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Terminal } from "@xterm/xterm";
+import { Terminal } from "../app/xterm";
 import { attempt, bytes, closeDialog, confirm, copy, core, defaultTheme, find, openDialog, openMenu, save, title, toast, useItems } from "../app/core";
 import { connect, palette } from "../app/sessions";
 import type { Entry, SessionLog } from "../core/types";

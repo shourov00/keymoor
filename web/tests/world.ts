@@ -81,15 +81,14 @@ export class Hub {
   child!: ChildProcess;
   log = "";
   signIn = "";
-  constructor(readonly dir: string, readonly port: number, readonly env: Record<string, string>) {}
-  static async start(env: Record<string, string> = {}) {
-    const h = new Hub(mkdtempSync(join(tmpdir(), "hub-")), await freePort(), env);
+  constructor(readonly dir: string, readonly port: number, readonly env: Record<string, string>, readonly program = process.env.HUB_PROGRAM ?? resolve(import.meta.dirname, "../../core/target/debug/hub")) {}
+  static async start(env: Record<string, string> = {}, program?: string) {
+    const h = new Hub(mkdtempSync(join(tmpdir(), "hub-")), await freePort(), env, program);
     await h.launch();
     return h;
   }
   async launch() {
-    const program = process.env.HUB_PROGRAM ?? resolve(import.meta.dirname, "../../core/target/debug/hub");
-    this.child = spawn(program, {
+    this.child = spawn(this.program, {
       env: { PATH: process.env.PATH, HUB_LISTEN: `127.0.0.1:${this.port}`, HUB_DATA: this.dir, HUB_WEB: process.env.TEST_SITE, ...this.env },
     });
     for (const s of [this.child.stdout!, this.child.stderr!]) s.on("data", (d) => (this.log += d));

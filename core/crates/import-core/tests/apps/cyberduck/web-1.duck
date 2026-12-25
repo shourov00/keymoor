@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Protocol</key><string>sftp</string>
+	<key>Nickname</key><string>web-1</string>
+	<key>UUID</key><string>11111111-1111-4111-8111-111111111111</string>
+	<key>Hostname</key><string>web1.example.com</string>
+	<key>Port</key><string>2222</string>
+	<key>Username</key><string>deploy</string>
+	<key>Path</key><string>/srv/www</string>
+	<key>Private Key File Dictionary</key><dict><key>Path</key><string>~/.ssh/id_ed25519</string></dict>
+	<key>Comment</key><string>web server</string>
+	<key>Labels</key><array><string>Production</string></array>
+</dict>
+</plist>

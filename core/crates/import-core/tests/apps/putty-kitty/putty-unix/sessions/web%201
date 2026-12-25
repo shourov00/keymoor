@@ -1,0 +1,10 @@
+HostName=web1.example.com
+Protocol=ssh
+PortNumber=2222
+UserName=deploy
+PublicKeyFile=/home/me/.ssh/id.ppk
+RemoteCommand=
+PortForwardings=L8080=127.0.0.1:80,D1080=
+ProxyMethod=0
+ProxyHost=proxy
+ProxyPort=80

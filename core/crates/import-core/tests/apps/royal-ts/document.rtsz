@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<RTSZDocument>
+  <RoyalDocument><ID>d1</ID><Name>Sample</Name></RoyalDocument>
+  <RoyalFolder><ID>f1</ID><ParentID>d1</ParentID><Name>Production</Name></RoyalFolder>
+  <RoyalSSHConnection><ID>c1</ID><ParentID>f1</ParentID><Name>web-1</Name><URI>web1.example.com</URI><Port>2222</Port><ConnectionType>ssh;SSH</ConnectionType><CredentialMode>2</CredentialMode><CredentialUsername>deploy</CredentialUsername></RoyalSSHConnection>
+</RTSZDocument>

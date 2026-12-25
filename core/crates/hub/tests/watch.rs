@@ -113,7 +113,7 @@ async fn a_website_goes_down_and_comes_back() {
     assert_eq!(site.messages()[0]["title"], "Shop is down");
     assert_eq!(site.messages()[0]["tone"], "down");
 
-    let config = hub::Config { listen: String::new(), data: s.w.dir.path().join("data"), web: s.w.dir.path().join("web"), public_url: None, relay_to_itself: None };
+    let config = hub::Config { listen: String::new(), data: s.w.dir.path().join("data"), web: s.w.dir.path().join("web"), public_url: None, relay_to_itself: None, app: false };
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let again = hub::Hub::open(config, l.local_addr().unwrap()).unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
