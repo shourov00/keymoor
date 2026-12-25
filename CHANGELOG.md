@@ -1,8 +1,31 @@
 # Changelog
 
-## Not released yet
+## 0.11.0 (25 December 2026)
 
-- **Private access:** reach a machine at home through a server of your own, without opening a port and without a VPN. The new page Machines lists them and shows which are online. Tested with Linux machines; the parts for a Mac or Windows machine have not been run yet. [How it works](docs/Private-access.md).
+New: **private access**. Reach a machine at home through a server of your own, without opening a port and without a VPN. The new page Machines lists them and shows which are online. You need a Linux server that both can reach. [How it works](docs/Private-access.md).
+
+Still a beta, for Mac, Windows, Linux, Android, iPhone, iPad and the browser.
+
+| System | File |
+|---|---|
+| Mac, macOS 26 or later | `Keymoor-0.11.0.dmg` |
+| Windows 10 and 11, 64-bit | `Keymoor-0.11.0-Setup.exe` |
+| Debian, Ubuntu, Mint | `keymoor_0.11.0_amd64.deb`, or `arm64` |
+| Fedora | `keymoor-0.11.0-1.x86_64.rpm`, or `aarch64` |
+| Any other Linux | `Keymoor-0.11.0-linux-x86_64.tar.gz`, or `aarch64` |
+| Android 10 or later | `Keymoor-0.11.0.apk` |
+| iPhone and iPad, version 26 or later | `Keymoor-0.11.0.ipa`, which you sign with your own Apple ID |
+
+**To install:** none of the files has a paid signature, so most systems warn once. [The install guide](docs/Install.md) says what to press.
+
+**To update from 0.10.0:** install the new file over the old one. Your vault stays. On a Mac, macOS may ask whether the new version may use the key in your Keychain: choose **Always Allow**.
+
+Known limits:
+
+- Private access was tested with Linux machines. The scripts that add a Mac or a Windows machine have not been run yet, so [tell us](https://github.com/shourov00/keymoor/issues) if one does not work.
+- iPhone, iPad and Android were tried in simulators only. The Windows app was tried with Wine only, without seeing its window. The Fedora package has only been built.
+- The Mac, iPhone and iPad files cannot sync through iCloud and have no widgets. Both need Apple's paid signature.
+- Nobody outside the project has reviewed the encryption.
 
 ## 0.10.0 (25 December 2026)
 

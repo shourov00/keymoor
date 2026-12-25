@@ -5,8 +5,8 @@ PRODUCT_DISPLAY_NAME = Keymoor
 APP_BUNDLE_ID = com.kodescape.keymoor
 // Ten characters from developer.apple.com > Membership.
 DEVELOPMENT_TEAM =
-MARKETING_VERSION = 0.10.0
-CURRENT_PROJECT_VERSION = 2
+MARKETING_VERSION = 0.11.0
+CURRENT_PROJECT_VERSION = 3
 
 // Opens links such as keymoor://open?link=…
 URL_SCHEME = keymoor
