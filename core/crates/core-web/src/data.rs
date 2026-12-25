@@ -115,6 +115,7 @@ pub fn run(core: &Arc<Core>, op: &str, a: Args) -> JsResult<String> {
             let h: Host = serde_json::from_value(a.value).map_err(failed)?;
             json(&core.effective_settings(h).map_err(core_error)?)?
         }
+        "machine_hosts" => json(&core.machine_hosts().map_err(core_error)?)?,
         "vaults" => json(&core.vaults().map_err(core_error)?)?,
         "preference" => json(&core.preference(a.name).map_err(core_error)?)?,
         "set_preference" => {

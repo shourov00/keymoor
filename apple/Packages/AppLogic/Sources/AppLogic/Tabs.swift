@@ -109,13 +109,14 @@ public struct Tab: Identifiable {
 public enum SidePanel: String, CaseIterable, Sendable { case snippets, history, sharing, files }
 
 public enum Section: String, CaseIterable, Sendable, Identifiable {
-    case hosts, dashboard, monitor, files, snippets, keys, forwarding, workspaces, knownHosts, logs
+    case hosts, dashboard, monitor, machines, files, snippets, keys, forwarding, workspaces, knownHosts, logs
     public var id: String { rawValue }
     public var title: String {
         switch self {
         case .hosts: "Hosts"
         case .dashboard: "Dashboard"
         case .monitor: "Monitor"
+        case .machines: "Machines"
         case .files: "SFTP"
         case .keys: "Keys & Identities"
         case .forwarding: "Port Forwarding"
@@ -130,6 +131,7 @@ public enum Section: String, CaseIterable, Sendable, Identifiable {
         case .hosts: "server.rack"
         case .dashboard: "waveform.path.ecg"
         case .monitor: "bell.badge"
+        case .machines: "macbook.and.iphone"
         case .files: "folder"
         case .keys: "key"
         case .forwarding: "arrow.left.arrow.right"

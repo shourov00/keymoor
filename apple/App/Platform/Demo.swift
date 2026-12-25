@@ -83,5 +83,14 @@ enum Demo {
                 byteCount: 0, firstChunk: 0, chunkCount: 0, bookmarked: saved, comment: comment, columns: 120, rows: 36))
         }
         app.library.refresh([.host, .group, .snippet, .key, .portRule, .sessionLog])
+        #if DEBUG
+        if env["DEMO_MACHINES"] != nil, let server = hosts.first(where: { $0.value.label == "web-1" })?.id {
+            let t = Double(now), id = { (name: String) in hosts.first { $0.value.label == name }?.id ?? "" }
+            let all = [("mac-mini", "macOS 27.2", UInt16(20_001), true), ("nas", "Alpine Linux 3.23", 20_002, true), ("raspberry", "Debian GNU/Linux 13", 20_003, false)]
+            app.machines.pretend(.init(problem: nil, ready: true, outdated: false, machines: all.map {
+                .init(id: $0.0, name: $0.0, system: $0.1, user: "ann", port: $0.2, added: t - 900_000, online: $0.3, since: $0.3 ? t - 7500 : nil, seen: $0.3 ? t : t - 90_000)
+            }, asking: [.init(id: "a", code: "kX3v 9QpL", offer: .init(name: "study-pc", system: "Windows 11 Pro", user: "ann", sshd: 22, key: "", hostKeys: []))]), through: server, hosts: all.map { .init(serverId: server, port: $0.2, hostId: id($0.0)) })
+        }
+        #endif
     }
 }

@@ -7,6 +7,7 @@ mod firebase;
 mod history;
 mod hub;
 mod insight;
+mod link;
 mod security;
 #[cfg(not(target_arch = "wasm32"))]
 mod security_key;
@@ -26,6 +27,7 @@ pub use files::*;
 pub use firebase::*;
 pub use security::*;
 pub use insight::{Inspector, LogEvents, SampleEvents, Watch};
+pub use link::{MachineHost, MachineInvitation};
 #[doc(hidden)]
 pub use web_clients::Endpoints;
 #[cfg(not(target_arch = "wasm32"))]

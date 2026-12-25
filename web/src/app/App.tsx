@@ -1,4 +1,4 @@
-import { Activity, Braces, CircleCheck, CircleX, Command, Ellipsis, FolderOpen, HeartPulse, KeyRound, Lock, PanelLeft, Plus, ScrollText, Server, Settings as Gear, SquareTerminal, Waypoints, X, type LucideIcon } from "lucide-react";
+import { Activity, Braces, CircleCheck, CircleX, Command, Ellipsis, FolderOpen, HeartPulse, KeyRound, Lock, MonitorSmartphone, PanelLeft, Plus, ScrollText, Server, Settings as Gear, SquareTerminal, Waypoints, X, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { product } from "../product";
 import { Dashboard } from "../screens/Dashboard";
@@ -6,6 +6,7 @@ import { Files } from "../screens/Files";
 import { Forwarding } from "../screens/Forwarding";
 import { Hosts } from "../screens/Hosts";
 import { Keys } from "../screens/Keys";
+import { Machines } from "../screens/Machines";
 import { Monitor } from "../screens/Monitor";
 import { Knock } from "../screens/Sync";
 import { Snippets } from "../screens/Snippets";
@@ -30,6 +31,7 @@ const everything: { id: Section; name: string; icon: LucideIcon; phone?: boolean
   { id: "hosts", name: "Hosts", icon: Server, phone: true },
   { id: "dashboard", name: "Dashboard", icon: Activity, phone: true },
   { id: "monitor", name: "Monitor", icon: HeartPulse, phone: true },
+  { id: "machines", name: "Machines", icon: MonitorSmartphone },
   { id: "files", name: "SFTP", icon: FolderOpen, phone: true },
   { id: "forwarding", name: "Forwarding", icon: Waypoints, app: true },
   { id: "snippets", name: "Snippets", icon: Braces },
@@ -162,7 +164,7 @@ function TabStrip() {
 const later = { logs: () => import("../screens/Logs"), settings: () => import("../screens/Settings") };
 const Logs = lazy(() => later.logs().then((m) => ({ default: m.Logs })));
 const Settings = lazy(() => later.settings().then((m) => ({ default: m.Settings })));
-const screens: Record<Section, React.ComponentType> = { hosts: Hosts, dashboard: Dashboard, monitor: Monitor, files: Files, forwarding: Forwarding, snippets: Snippets, keys: Keys, logs: Logs, settings: Settings };
+const screens: Record<Section, React.ComponentType> = { hosts: Hosts, dashboard: Dashboard, monitor: Monitor, machines: Machines, files: Files, forwarding: Forwarding, snippets: Snippets, keys: Keys, logs: Logs, settings: Settings };
 
 export function Shell() {
   const phone = useMedia("(max-width: 699px)");

@@ -47,7 +47,7 @@ private struct WideShell: View {
 private struct Sidebar: View {
     @Environment(AppModel.self) private var app
     @Environment(WindowModel.self) private var window
-    private let parts: [(name: String, sections: [HomeSection])] = [("", [.hosts, .files, .dashboard, .monitor]), ("Library", [.keys, .snippets, .forwarding, .workspaces]), ("Records", [.knownHosts, .logs])]
+    private let parts: [(name: String, sections: [HomeSection])] = [("", [.hosts, .files, .dashboard, .monitor, .machines]), ("Library", [.keys, .snippets, .forwarding, .workspaces]), ("Records", [.knownHosts, .logs])]
     var body: some View {
         let shown = app.shownSections
         ScrollView {
@@ -306,6 +306,7 @@ struct HomeView: View {
             case .hosts: HostsView()
             case .dashboard: DashboardView()
             case .monitor: MonitorView()
+            case .machines: MachinesView()
             case .files: FilesPage()
             case .keys: KeysView()
             case .forwarding: ForwardingView()

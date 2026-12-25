@@ -63,6 +63,7 @@ None of the files carries a paid signature, so most systems ask once whether you
 [Terminal](#terminal) ·
 [Session logs](#session-logs) ·
 [Connections](#connections) ·
+[Private access](#private-access) ·
 [Files](#files) ·
 [Dashboard](#dashboard) ·
 [Server logs](#server-logs) ·
@@ -113,6 +114,17 @@ What was on the screen of a terminal is saved by itself, encrypted like the rest
 - Reconnecting by itself, and picking up tmux where it was
 - Telnet, and in the [apps](#what-each-version-has) Mosh and local, remote and dynamic port forwarding
 - Serial ports, and terminals on the computer itself (Mac, Windows, Linux)
+
+### Private access
+
+Reach a computer at home from anywhere, without opening a port and without a VPN. The machine calls one of your servers, and the app reaches it through that one.
+
+- A list of your machines that shows which are online
+- Add one of your hosts, or paste a script on the machine and approve it with a code
+- SSH stays encrypted from your device to the machine; the server cannot read it
+- Nothing is downloaded: both sides use the OpenSSH that is there already
+
+This is new. It was tested with Linux machines; the parts for a Mac or Windows machine have not been run yet. [How it works](docs/Private-access.md)
 
 ### Files
 
@@ -263,6 +275,7 @@ Hosts, groups, keys, snippets, themes and settings on all your devices, through 
 | SSH terminals, files, snippets, keys, logs | ✓ | ✓ | ✓ | ✓ |
 | Dashboard, security, monitor, sync | ✓ | ✓ | ✓ | ✓ |
 | Telnet, import from files, export | ✓ | ✓ | ✓ | ✓ |
+| Machines behind your own server | ✓ | ✓ | ✓ | ✓ |
 | Port forwarding, Mosh | ✓ | ✓ | ✓ | |
 | Assistant, hosts from cloud accounts | ✓ | ✓ | ✓ | |
 | Installing the monitor on a server | ✓ | ✓ | ✓ | |
@@ -287,6 +300,7 @@ The Mac, iPhone and iPad apps are written in SwiftUI. The Windows, Linux and And
 | [Install](docs/Install.md) | Every system, updating, removing |
 | [Features](docs/Features.md) | Everything it can do and how far it was tested |
 | [Web version and monitor](docs/Web-and-monitor.md) | Running the hub, on your computer or a server |
+| [Private access](docs/Private-access.md) | Reaching machines at home through your own server |
 | [Import and export](docs/Import-and-export.md) | What is read from which app, and every export format |
 | [Sync](docs/Sync.md) | Your own Firebase project or iCloud |
 | [Privacy and security](docs/Privacy-and-security.md) | What is encrypted, what leaves your device |

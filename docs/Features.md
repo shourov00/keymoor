@@ -32,6 +32,16 @@ The Mac app and the web version are in daily use. **The others are new, and nobo
 | Automatic reconnect, resuming tmux | ● | |
 | Hosts found in the local network | ○ | |
 
+## Private access
+
+[How it works](Private-access.md)
+
+| Feature | | Remarks |
+|---|---|---|
+| Linux machines through a Linux server: adding, approving, reaching, coming back after a lost network or a restart, removing | ● | With two Debian machines in Docker, nobody uses it daily yet |
+| The page Machines | ● | In the browser; the Mac, iPhone and iPad have a page of their own, looked at with made-up machines on the iPhone |
+| Mac and Windows machines | ○ | |
+
 ## Terminal
 
 | Feature | | Remarks |

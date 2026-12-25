@@ -77,6 +77,7 @@ cd core && cargo test --workspace      # needs the programs listed in .github/wo
 scripts/build-core.sh linux && swift test --package-path apple/Packages/AppLogic      # on Linux
 scripts/build-app.sh ipad && scripts/build-app.sh mac && scripts/test-app.sh          # walks through the app
 scripts/test-hub.sh                    # needs Docker: installs the hub on a server that is thrown away
+scripts/test-link.sh                   # needs Docker: private access between two machines that are thrown away
 scripts/test-guard.sh                  # needs Docker: looks at how that server is locked, and locks it better
 ```
 

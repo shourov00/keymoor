@@ -60,12 +60,12 @@ pub(crate) struct Target {
     pub settings: Settings,
 }
 
-fn known_host_address(address: &str, port: u16) -> String {
+pub(crate) fn known_host_address(address: &str, port: u16) -> String {
     let a = address.trim_matches(['[', ']']).to_lowercase();
     if port == 22 { a } else { format!("[{a}]:{port}") }
 }
 /// The same key for the same server gets the same id on every device, so it is stored once.
-fn known_host_id(address: &str, algorithm: &str) -> String {
+pub(crate) fn known_host_id(address: &str, algorithm: &str) -> String {
     format!("known:{}", hex::encode(&Sha256::digest(format!("{address} {algorithm}"))[..16]))
 }
 

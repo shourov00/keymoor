@@ -47,6 +47,7 @@ public final class AppModel {
     public private(set) var account: AccountCenter!
     public private(set) var lock: AppLock!
     public private(set) var monitors: Monitors!
+    public private(set) var machines: Machines!
     @ObservationIgnored var servers: [String: ServerWatch] = [:]
     public private(set) var windows: [WindowModel] = []
     /// Messages for the user, newest last.
@@ -84,6 +85,7 @@ public final class AppModel {
         sync = SyncCenter(app: self, cloud: s.cloud)
         lock = AppLock(app: self)
         monitors = Monitors(app: self)
+        machines = Machines(app: self)
         bridge.onChange { [weak self] in self?.dataChanged($0) }
         applyPreferences()
         lock.started()
