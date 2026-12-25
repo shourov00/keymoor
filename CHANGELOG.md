@@ -2,9 +2,19 @@
 
 ## 0.9.0 (25 December 2026)
 
-The first public version, a beta. For Macs with macOS 26 or later, Apple silicon and Intel.
+The first public version, a beta, for Mac, Windows, Linux, Android, iPhone, iPad and the browser.
 
-**To install:** open `Kodescape-Shell-0.9.0.dmg`, drag the app into Applications and open it. macOS stops it the first time because it has no paid Apple signature. Press Done, then Open Anyway under System Settings > Privacy & Security. [More in the install guide](docs/Install.md#mac).
+| System | File |
+|---|---|
+| Mac, macOS 26 or later | `Kodescape-Shell-0.9.0.dmg` |
+| Windows 10 and 11, 64-bit | `Kodescape-Shell-0.9.0-Setup.exe` |
+| Debian, Ubuntu, Mint | `kodescape-shell_0.9.0_amd64.deb`, or `arm64` |
+| Fedora | `kodescape-shell-0.9.0-1.x86_64.rpm`, or `aarch64` |
+| Any other Linux | `Kodescape-Shell-0.9.0-linux-x86_64.tar.gz`, or `aarch64` |
+| Android 10 or later | `Kodescape-Shell-0.9.0.apk` |
+| iPhone and iPad, version 26 or later | `Kodescape-Shell-0.9.0.ipa`, which you sign with your own Apple ID |
+
+**To install:** none of the files has a paid signature, so most systems warn once. [The install guide](docs/Install.md) says what to press.
 
 What is in it:
 
@@ -14,10 +24,11 @@ What is in it:
 - A dashboard for Linux servers, with logs, web traffic, logins, services and a security page that fixes what it finds.
 - A monitor that runs on a server of yours and writes to you when something goes down or changes.
 - An encrypted vault, and sync through your own Firebase project.
-- The same in the browser.
+- The same screens in the browser and in the Windows, Linux and Android apps.
 
 Known limits:
 
-- The Mac app cannot sync through iCloud and has no widgets. Both need Apple's paid signature.
-- iPad and iPhone were tried in the simulators only.
+- The Mac, iPhone and iPad files cannot sync through iCloud and have no widgets. Both need Apple's paid signature.
+- The Windows, Linux and Android apps have no port forwarding, Mosh, Telnet or local terminals.
+- iPhone, iPad and Android were tried in simulators only. The Windows app was tried with Wine only, without seeing its window.
 - Nobody outside the project has reviewed the encryption.

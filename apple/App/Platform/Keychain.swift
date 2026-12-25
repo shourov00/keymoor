@@ -4,7 +4,7 @@ import Security
 /// Small secrets. Shared ones follow the user through iCloud Keychain, which Apple cannot read.
 enum Keychain {
     private static func query(_ name: String, shared: Bool) -> [CFString: Any] {
-        #if DOWNLOAD
+        #if DOWNLOAD && os(macOS)
         // The data protection and iCloud keychains refuse an app without a developer's signature.
         return [kSecClass: kSecClassGenericPassword, kSecAttrService: Bundle.main.bundleIdentifier ?? Product.name, kSecAttrAccount: name]
         #else
@@ -34,7 +34,7 @@ enum Keychain {
         if e == errSecItemNotFound {
             var n = q
             n[kSecValueData] = value
-            #if !DOWNLOAD
+            #if !(DOWNLOAD && os(macOS))
             n[kSecAttrAccessible] = shared ? kSecAttrAccessibleAfterFirstUnlock : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             #endif
             e = SecItemAdd(n as CFDictionary, nil)

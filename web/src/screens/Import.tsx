@@ -1,11 +1,13 @@
 import { FileDown, TriangleAlert } from "lucide-react";
 import { useState } from "react";
+import { android } from "../app/android";
 import { attempt, closeDialog, core, pick, report, toast } from "../app/core";
 import type { ImportSummary } from "../core/types";
+import { product } from "../product";
 import { Button, Dialog, Select } from "../ui";
 
 const formats: [string, string, string][] = [
-  ["ssh", "SSH config and keys", "Choose your .ssh folder. Its config, keys and known hosts are read here in the browser and go nowhere else."],
+  ["ssh", "SSH config and keys", `${android ? "Choose the files of your .ssh folder: config, keys and known_hosts. They" : "Choose your .ssh folder. Its config, keys and known hosts"} are read in this ${product.here} and go nowhere else.`],
   ["csv", "CSV file", "With a header line naming the columns, such as name, address, port, username, group, tags."],
   ["putty", "PuTTY", "A registry export (.reg) of PuTTY’s sessions."],
   ["moba_xterm", "MobaXterm", "An exported sessions file (.mxtsessions) or MobaXterm.ini."],
@@ -39,7 +41,7 @@ export function ImportDialog() {
   };
   const counts = found && ([["hosts", found.hosts.length], ["groups", found.groups], ["keys", found.keys], ["known hosts", found.known_hosts], ["port forwardings", found.rules]] as const).filter(([, n]) => n);
   return (
-    <Dialog title="Import" onClose={closeDialog} foot={found ? <><Button onClick={() => setFound(null)}>Back</Button><Button kind="primary" disabled={!counts!.length} onClick={finish}>Import</Button></> : <><Button onClick={closeDialog}>Cancel</Button>{format === "ssh" && <Button disabled={busy} onClick={() => choose(false)}>Only a config file</Button>}<Button kind="primary" icon={FileDown} disabled={busy} onClick={() => choose(format === "ssh")}>{format === "ssh" ? "Choose folder" : "Choose file"}</Button></>}>
+    <Dialog title="Import" onClose={closeDialog} foot={found ? <><Button onClick={() => setFound(null)}>Back</Button><Button kind="primary" disabled={!counts!.length} onClick={finish}>Import</Button></> : <><Button onClick={closeDialog}>Cancel</Button>{format === "ssh" && !android && <Button disabled={busy} onClick={() => choose(false)}>Only a config file</Button>}<Button kind="primary" icon={FileDown} disabled={busy} onClick={() => choose(format === "ssh")}>{format === "ssh" ? (android ? "Choose files" : "Choose folder") : "Choose file"}</Button></>}>
       {!found ? <Select label="From" hint={formats.find((f) => f[0] === format)![2]} value={format} onChange={set} options={formats.map(([v, l]) => [v, l])} /> : <>
         <p>{counts!.length ? `Found ${counts!.map(([n, c]) => `${c} ${c === 1 ? n.replace(/s$/, "") : n}`).join(", ")}.` : "Nothing new was found."}{found.already_there > 0 && ` ${found.already_there} are in your vault already.`}</p>
         {found.hosts.length > 0 && <ul className="list mono small soft" style={{ maxHeight: 220, overflow: "auto" }}>{found.hosts.map((h) => <li key={h}>{h}</li>)}</ul>}

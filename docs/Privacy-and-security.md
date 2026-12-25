@@ -23,6 +23,7 @@ There is no usage data, no crash report and no server of ours in between.
 - A new host key is shown to you before anything is sent. A changed one stops the connection.
 - Old, weak algorithms are off until you switch them on for a single host.
 - In the web version SSH runs in the browser. The hub sees encrypted bytes only.
+- The Windows, Linux and Android apps bring their own hub. It listens on this device only and answers nobody without the app's key. Google signs you in within your browser, which hands the result to the app through a one-time address.
 
 ## What the app changes on your servers
 

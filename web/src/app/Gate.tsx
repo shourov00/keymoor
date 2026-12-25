@@ -28,8 +28,8 @@ function SignIn({ done }: { done: () => void }) {
     setBusy(false);
   };
   return (
-    <Card title="Sign in this browser" onSubmit={go}>
-      <p className="soft">The hub printed an address with a key when it started. Open that address once in this browser, or paste the key here.</p>
+    <Card title={`Sign in this ${product.here}`} onSubmit={go}>
+      <p className="soft">The hub printed an address with a key when it started. Open that address once in this {product.here}, or paste the key here.</p>
       <Input label="Key or address" value={key} onChange={(v) => { set(v); setError(""); }} secret error={error} autoFocus />
       <Button type="submit" kind="primary" disabled={!key || busy} icon={KeyRound}>Sign in</Button>
     </Card>
@@ -51,13 +51,13 @@ function Welcome() {
   const short = password.length < 8;
   return (
     <Card title={`Welcome to ${product.name}`} onSubmit={() => !short && password === again && make(password)}>
-      <p className="soft">Your servers, keys and passwords are kept in a vault that is encrypted in this browser. Choose a password for it. Nobody can reset it for you.</p>
+      <p className="soft">Your servers, keys and passwords are kept in a vault that is encrypted in this {product.here}. Choose a password for it. Nobody can reset it for you.</p>
       <Input label="Vault password" value={password} onChange={set} secret autoFocus error={password && short ? "At least 8 characters" : null} />
       <Input label="Repeat it" value={again} onChange={setAgain} secret error={again && again !== password ? "The two are different" : null} />
       <Select label="Lock when not used" value={lock} onChange={setLock} options={lockChoices} />
       <Button type="submit" kind="primary" disabled={short || again !== password || busy} icon={ShieldCheck}>Create vault</Button>
       <Button kind="quiet" disabled={busy} onClick={() => make(null)}>Continue without a password</Button>
-      <p className="small faint">Without a password, everyone who can use this browser can use your servers.</p>
+      <p className="small faint">Without a password, everyone who can use this {product.here} can use your servers.</p>
     </Card>
   );
 }
@@ -71,7 +71,7 @@ function Unlock() {
     setBusy(false);
   };
   const forget = async () => {
-    if (await confirm({ title: "Start over?", text: "This deletes the vault of this browser with all its hosts, keys and passwords. Only do this if the password is lost.", action: "Delete the vault", danger: true })) await attempt(core.call("erase"));
+    if (await confirm({ title: "Start over?", text: `This deletes the vault of this ${product.here} with all its hosts, keys and passwords. Only do this if the password is lost.`, action: "Delete the vault", danger: true })) await attempt(core.call("erase"));
   };
   return (
     <Card title="Vault locked" onSubmit={go}>
@@ -98,7 +98,7 @@ export function Gate() {
           <Button type="submit" kind="primary">Start again</Button>
         </Card>
       );
-    if (status.state === "busy") return <Card title="Open in another tab"><p className="soft">This browser can only use the vault in one tab at a time. Close the other one and this tab continues by itself.</p></Card>;
+    if (status.state === "busy") return <Card title="Open in another tab"><p className="soft">This {product.here} can only use the vault in one tab at a time. Close the other one and this tab continues by itself.</p></Card>;
     if (status.state === "new") return <Welcome />;
     if (status.state === "locked") return <Unlock />;
     return ready ? <Shell /> : <div className="gate"><Spinner label="Opening the vault" /></div>;

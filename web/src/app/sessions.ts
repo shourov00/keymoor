@@ -7,9 +7,11 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import type { TerminalLink } from "../core/client";
 import type { Host, Question, SessionState, Settings, ShellEvent, Suggestion, Theme } from "../core/types";
+import { android } from "./android";
 import { attempt, confirm, core, defaultTheme, find, isMac, library, look, overlay, preferences, refreshRecent, report, themeNamed, title, toast, vault } from "./core";
 import { insert, leaves, map, neighbour, remove, type Tree } from "./layout";
 import { Store } from "./store";
+import { typeOnAndroid } from "./typing";
 
 export interface SessionView {
   title: string;
@@ -114,7 +116,10 @@ export class Session {
 
   show(place: HTMLElement) {
     place.append(this.element);
-    if (!this.term.element) this.term.open(this.element);
+    if (!this.term.element) {
+      this.term.open(this.element);
+      if (/Android/.test(navigator.userAgent)) typeOnAndroid(this.term);
+    }
     if (!this.gl) {
       try {
         this.gl = new WebglAddon();
@@ -269,7 +274,7 @@ export class Session {
   }
   async pasteFromClipboard() {
     try {
-      this.pasteCarefully(await navigator.clipboard.readText());
+      this.pasteCarefully(android ? android.clipboard() : await navigator.clipboard.readText());
     } catch {
       toast(`The browser did not allow pasting. Use ${isMac ? "⌘V" : "Ctrl+V"} instead.`, { kind: "bad" });
     }

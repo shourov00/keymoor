@@ -18,6 +18,8 @@ if [ "$("$tools/bin/wasm-bindgen" --version 2>/dev/null)" != "wasm-bindgen $vers
     cargo install wasm-bindgen-cli --version "$version" --locked --root "$tools" --target-dir "$tools/build"
 fi
 target=${WEB_TARGET:-target}
+# Keeps the name of your folder out of the file. This replaces the flags in core/.cargo/config.toml, so they are repeated.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/home --cfg getrandom_backend=\"wasm_js\""
 if [ "${1:-}" = quick ]; then profile=dev folder=debug; else profile=web folder=web; fi
 cargo build -p core-web --target wasm32-unknown-unknown --profile $profile --target-dir "$target"
 "$tools/bin/wasm-bindgen" --target web --out-dir "$out" "$target/wasm32-unknown-unknown/$folder/core_web.wasm"

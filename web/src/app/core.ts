@@ -1,3 +1,4 @@
+import { android, saveInDownloads } from "./android";
 import { Client, CoreError } from "../core/client";
 import { browserName } from "../core/hub";
 import type { Entry, FirebaseSession, HighlightRule, Host, Question, SyncStatus, Theme, Values, VaultStatus } from "../core/types";
@@ -134,6 +135,7 @@ export function applyLook() {
   const light = wanted === "light" || (wanted === "system" && system.matches);
   document.documentElement.dataset.look = light ? "light" : "dark";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#ECEDF3" : "#0B0C12");
+  android?.look(light);
   if (light !== look.value.light) look.set({ light });
 }
 system.addEventListener("change", applyLook);
@@ -199,6 +201,7 @@ export async function copy(text: string, what = "Copied") {
   }
 }
 export function save(blob: Blob, name: string) {
+  if (android) return void saveInDownloads(android, blob, name).then((ok) => (ok ? toast(`“${name}” is in Downloads`, { kind: "ok" }) : toast(`“${name}” could not be saved.`, { kind: "bad" })));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -209,8 +212,9 @@ export function pick(options: { multiple?: boolean; folder?: boolean; accept?: s
   return new Promise((resolve) => {
     const i = document.createElement("input");
     i.type = "file";
-    i.multiple = !!options.multiple;
-    i.webkitdirectory = !!options.folder;
+    // Android's chooser has no folders for a page, only several files at once.
+    i.multiple = !!options.multiple || (!!android && !!options.folder);
+    i.webkitdirectory = !!options.folder && !android;
     if (options.accept) i.accept = options.accept;
     i.onchange = () => resolve([...(i.files ?? [])]);
     i.oncancel = () => resolve([]);

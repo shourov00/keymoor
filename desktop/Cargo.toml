@@ -1,0 +1,31 @@
+[package]
+name = "kodescape-shell"
+version = "0.9.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+license = "Apache-2.0"
+description = "Kodescape Shell"
+authors = ["Fazley Rabbi"]
+
+# Not part of core/: the window needs libraries that the tests of the core on Linux would have to install.
+[workspace]
+
+[dependencies]
+hub = { path = "../core/crates/hub", default-features = false, features = ["plain-sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wry = "0.58.2"
+tao = "0.38.0"
+open = "5.4.5"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+
+[build-dependencies]
+winresource = "0.1.34"

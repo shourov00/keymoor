@@ -17,3 +17,5 @@ apple/Config/Local.xcconfig
 .env.*
 !.env.example
 notes/
+desktop/target/
+android/native/target/

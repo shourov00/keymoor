@@ -3,11 +3,12 @@ import {
   Plus, RefreshCw, RotateCw, ShieldCheck, SquareTerminal, Trash2, Upload, X, type LucideIcon,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { android } from "../app/android";
 import { ago, askInDialog, attempt, bytes, closeDialog, confirm, copy, core, count, duration, find, openDialog, openMenu, pick, report, setPreference, title, toast, useItems, usePreference } from "../app/core";
 import { connect, place } from "../app/sessions";
 import { Store, useStore } from "../app/store";
 import { control, tidy, transfer, transfers } from "../app/transfers";
-import type { Files as Remote } from "../core/client";
+import { CoreError, type Files as Remote } from "../core/client";
 import type { FileEntry } from "../core/types";
 import { Button, Dialog, Empty, IconButton, menuAt, Spinner, Switch, useMedia, type MenuItem } from "../ui";
 import { address, HostBadge, NameDialog } from "./parts";
@@ -24,6 +25,7 @@ class Half {
   remote: Remote | null = null;
   private turn = 0;
   private reading = 0;
+  private waking: Promise<Remote> | null = null;
 
   get name() {
     const h = find("host", this.view.value.host);
@@ -45,6 +47,22 @@ class Half {
       if (turn === this.turn) this.view.set({ busy: false, problem: (e as Error).message });
     }
   }
+  /** Its connection, made again if it is gone, as after a laptop slept or a phone had the app in the background. */
+  alive(): Promise<Remote> {
+    return (this.waking ??= this.wake().finally(() => (this.waking = null)));
+  }
+  private async wake(): Promise<Remote> {
+    const { remote: old, turn } = this;
+    if (old && (await old.exists("/").catch(() => false))) return old;
+    const { host, root } = this.view.value;
+    const remote = await core.openFiles(host!, root, askInDialog(`Files on ${this.name}`));
+    if (turn !== this.turn) {
+      void remote.close();
+      throw new CoreError("cancelled", "");
+    }
+    void old?.close();
+    return (this.remote = remote);
+  }
   close() {
     this.turn++;
     this.reading++;
@@ -52,7 +70,7 @@ class Half {
     this.remote = null;
     this.view.set(nothing);
   }
-  async go(path: string, keep = true) {
+  async go(path: string, keep = true, again = false): Promise<void> {
     // A large folder may answer after the one that was asked for next.
     const reading = ++this.reading;
     this.view.set({ busy: true });
@@ -64,10 +82,16 @@ class Half {
       this.remote!.space(path).then((space) => this.view.value.path === path && this.view.set({ space }), () => {});
     } catch (e) {
       if (reading !== this.reading) return;
+      const lost = ["offline", "failed"].includes((e as { kind: string }).kind) && !(await this.remote?.exists("/").catch(() => false));
+      if (lost && !again && this.remote) {
+        const back = await this.alive().catch(() => null);
+        if (reading !== this.reading) return;
+        if (back) return this.go(path, keep, true);
+      }
       this.view.set({ busy: false });
       report(e);
       // The connection is gone: say so where the files were.
-      if (["offline", "failed"].includes((e as { kind: string }).kind) && !(await this.remote?.exists("/").catch(() => false))) this.view.set({ entries: null, problem: (e as Error).message });
+      if (lost) this.view.set({ entries: null, problem: (e as Error).message });
     }
   }
   back() {
@@ -85,23 +109,23 @@ class Half {
     if (!this.remote || !items.length) return;
     // Each file or folder at the top is one copy.
     const tops = Map.groupBy(items, (i) => i.path.split("/")[0]);
-    for (const [root, items] of tops) transfer({ name: root, where: `to ${this.name}`, from: { outside: { type: "files", root, items } }, to: { files: this.remote.id, path: join(dir, root) }, after: () => void this.refresh() });
+    for (const [root, items] of tops) transfer({ name: root, where: `to ${this.name}`, places: async () => ({ from: { outside: { type: "files", root, items } }, to: { files: (await this.alive()).id, path: join(dir, root) } }), after: () => void this.refresh() });
   }
   async download(list: FileEntry[], intoFolder: boolean) {
-    const from = (e: FileEntry) => ({ files: this.remote!.id, path: e.path });
+    const from = async (e: FileEntry) => ({ files: (await this.alive()).id, path: e.path });
     if (intoFolder) {
       const handle = await (window as unknown as { showDirectoryPicker(o: object): Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({ mode: "readwrite" }).catch(() => null);
-      if (handle) for (const e of list) transfer({ name: e.name, where: `to “${handle.name}” on this device`, from: from(e), to: { outside: { type: "folder", handle } } });
+      if (handle) for (const e of list) transfer({ name: e.name, where: `to “${handle.name}” on this device`, places: async () => ({ from: await from(e), to: { outside: { type: "folder", handle } } }) });
       return;
     }
     for (const e of list) {
       const folder = isFolder(e);
-      transfer({ name: e.name, where: "to this device", saveAs: e.name + (folder ? ".zip" : ""), from: from(e), to: { outside: { type: "download", folder } } });
+      transfer({ name: e.name, where: "to this device", saveAs: e.name + (folder ? ".zip" : ""), places: async () => ({ from: await from(e), to: { outside: { type: "download", folder } } }) });
     }
   }
   copyTo(other: Half, list: FileEntry[], dir = other.view.value.path) {
     if (!this.remote || !other.remote) return;
-    for (const e of list) transfer({ name: e.name, where: `to ${other.name}`, from: { files: this.remote.id, path: e.path }, to: { files: other.remote.id, path: join(dir, e.name) }, after: () => void other.refresh() });
+    for (const e of list) transfer({ name: e.name, where: `to ${other.name}`, places: async () => ({ from: { files: (await this.alive()).id, path: e.path }, to: { files: (await other.alive()).id, path: join(dir, e.name) } }), after: () => void other.refresh() });
   }
 }
 const isFolder = (e: FileEntry) => e.kind === "directory" || e.links_to_directory;
@@ -216,7 +240,8 @@ function HalfView({ half, other, two }: { half: Half; other: Half; two: boolean 
   };
   const add: MenuItem[] = [
     { label: "Upload files", icon: Upload, action: async () => half.upload((await pick({ multiple: true })).map((file) => ({ path: file.name, file }))) },
-    { label: "Upload a folder", icon: FolderInput, action: async () => half.upload((await pick({ folder: true })).map((file) => ({ path: file.webkitRelativePath, file }))) },
+    // Android lets nobody choose a whole folder for a page.
+    ...(android ? [] : [{ label: "Upload a folder", icon: FolderInput, action: async () => half.upload((await pick({ folder: true })).map((file) => ({ path: file.webkitRelativePath || file.name, file }))) }]),
     null,
     { label: "New folder", icon: FolderPlus, action: () => openDialog(<NameDialog title="New folder" label="Name" action="Create" done={async (n) => { await half.remote!.makeDir(join(v.path, n)); await half.refresh(join(v.path, n)); }} />) },
     { label: "New file", icon: FileText, action: () => openDialog(<NameDialog title="New file" label="Name" action="Create" done={async (n) => { await half.remote!.create(join(v.path, n)); await half.refresh(join(v.path, n)); }} />) },

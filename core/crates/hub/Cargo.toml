@@ -6,6 +6,13 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+default = ["sqlcipher"]
+# The whole workspace uses SQLCipher, so that there is one SQLite in a build.
+sqlcipher = ["rusqlite/bundled-sqlcipher"]
+# The hub itself encrypts nothing in its database.
+plain-sqlite = ["rusqlite/bundled"]
+
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 tower = "0.5"
@@ -14,7 +21,7 @@ tokio = { workspace = true, features = ["signal", "net", "fs", "process"] }
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-rusqlite = { workspace = true, features = ["bundled-sqlcipher"] }
+rusqlite.workspace = true
 parking_lot.workspace = true
 thiserror.workspace = true
 base64.workspace = true
@@ -33,6 +40,10 @@ lettre = { version = "0.11", default-features = false, features = ["builder", "s
 p256 = { version = "0.14", features = ["ecdsa", "ecdh"] }
 hkdf.workspace = true
 aes-gcm = "0.11"
+
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-root-certs = "1"
+lettre = { version = "0.11", default-features = false, features = ["webpki-roots"] }
 
 [dev-dependencies]
 tempfile.workspace = true

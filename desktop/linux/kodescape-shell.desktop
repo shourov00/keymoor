@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kodescape Shell
+GenericName=SSH client
+Comment=Servers, terminals and files over SSH and SFTP
+Exec=kodescape-shell
+Icon=kodescape-shell
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=ssh;sftp;terminal;server;
+StartupWMClass=kodescape-shell

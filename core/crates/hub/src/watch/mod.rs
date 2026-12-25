@@ -210,7 +210,7 @@ impl Watch {
                 k
             }
         };
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(20)).redirect(reqwest::redirect::Policy::none()).build();
+        let http = check::client().timeout(Duration::from_secs(20)).redirect(reqwest::redirect::Policy::none()).build();
         Ok(Self {
             live: Default::default(),
             room: Semaphore::new(32),

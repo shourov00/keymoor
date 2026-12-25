@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kodescape Shell</string>
+    <string name="no_browser">No browser was found on this device to open the link.</string>
+    <string name="open_channel">Open connections</string>
+    <plurals name="open">
+        <item quantity="one">%d connection is open</item>
+        <item quantity="other">%d connections are open</item>
+    </plurals>
+    <color name="light">#F1F1F4</color>
+    <color name="dark">#141519</color>
+    <color name="window">@color/light</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:statusBarColor">@color/window</item>
+        <item name="android:navigationBarColor">@color/window</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:colorAccent">#5442DB</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

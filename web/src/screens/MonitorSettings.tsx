@@ -1,3 +1,4 @@
+import { product } from "../product";
 import { AtSign, BellRing, CircleAlert, CircleHelp, Ellipsis, ExternalLink, Hash, Megaphone, MonitorSmartphone, Pencil, Plus, Send, Trash2, Webhook, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { attempt, closeDialog, confirm, openDialog, openMenu, report, toast } from "../app/core";
@@ -19,7 +20,7 @@ const why: Record<Exclude<Here, "on" | "off">, string> = {
   blocked: "Notifications from this site are blocked here. Allow them in the browser's settings for this site, then come back.",
   "home-screen": "On an iPhone or iPad this works from the Home Screen: tap Share, then “Add to Home Screen”, open the app from there and turn it on here.",
   insecure: "Browsers allow this only when the hub is opened through https, or on the computer it runs on.",
-  impossible: "This browser cannot receive messages while the app is closed. Try another one, or add another way below.",
+  impossible: `This ${product.here} cannot receive messages while the app is closed. Try another one, or add another way below.`,
 };
 
 const test = async (id: number) => (await attempt(hub(`channels/${id}/test`, { method: "POST" }).then(() => true))) && toast("A test message is on its way", { kind: "ok" });

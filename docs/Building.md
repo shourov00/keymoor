@@ -4,6 +4,8 @@
 |---|---|
 | `core/` | Rust: connections, files, forwarding, encryption, database, merging. `core/crates/hub` is the program behind the web version and the monitor, `core/crates/server` the optional account server |
 | `web/` | The web version. Encryption and SSH run in the browser, as WebAssembly |
+| `desktop/` | The Windows and Linux app: a window around the web version, with the hub inside |
+| `android/` | The Android app, made the same way, built without Gradle |
 | `apple/App`, `apple/Widgets`, `apple/Files` | The screens of the Mac, iPad and iPhone app, and everything that talks to Apple's systems |
 | `apple/Packages/AppLogic` | How the app behaves, without screens, so it can be tested alone |
 | `design/` | Colours and sizes of all versions. `node design/build.mjs` writes them into the web version and the app |
@@ -25,7 +27,7 @@ cd apple && xcodegen && open App.xcodeproj
 | `App` | Mac App Store, TestFlight, iPad and iPhone with a paid membership |
 | `App (outside the App Store)` | Mac, signed with a Developer ID |
 | `App (free Apple ID)` | Your own devices, without a paid membership |
-| `App (download)` | The Mac app on the releases page, without a developer's signature |
+| `App (download)` | The Mac, iPhone and iPad files on the releases page, without a developer's signature |
 
 Names and IDs are in `apple/Config/Product.xcconfig`. Your own go into `apple/Config/Local.xcconfig`, which git ignores:
 
@@ -39,6 +41,27 @@ GOOGLE_URL_SCHEME = com.googleusercontent.apps.123-abc
 ```
 
 Only the first two are needed. `scripts/build-app.sh mac` (or `ipad`, `direct`) compiles without signing.
+
+## Windows and Linux
+
+You need Docker, and `cd web && npm ci && npm run core` once. Everything else is inside the containers, so this works on any system:
+
+```sh
+scripts/release-windows.sh             # the setup for Windows, 64-bit
+scripts/release-linux.sh arm64 amd64   # .deb, .rpm and .tar.gz for each
+```
+
+While working on it, `cd desktop && KODESCAPE_WEB=../web/dist cargo run` starts the app with the page that `npm run build` made in `web/`.
+
+## Android
+
+You need the Android SDK with platform 36, build tools and NDK, a JDK, and the Rust targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`.
+
+```sh
+scripts/release-android.sh             # or: quick, for one kind of processor
+```
+
+Android only updates an app that is signed with the same key as before. Without `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD` the script signs with a test key that it makes in `build/android`. For a release of your own, make a key with `keytool`, keep it outside the repository and back it up.
 
 ## The web version
 
@@ -63,10 +86,10 @@ The workflows in `.github` do not run by themselves. Start them by hand under Ac
 
 1. Set `MARKETING_VERSION` in `apple/Config/Product.xcconfig`, raise `CURRENT_PROJECT_VERSION`, and write down the changes in `CHANGELOG.md`.
 2. Run `python3 scripts/licenses.py` if dependencies changed.
-3. Run `scripts/build-core.sh all`, `scripts/build-hub.sh` and `scripts/release-mac.sh`. The last one stops if something of yours, such as your home folder or team, got into the app.
+3. Raise `version` in `desktop/Cargo.toml` and `android/native/Cargo.toml` too. Run `scripts/build-core.sh all`, `scripts/build-hub.sh` and `npm run core` in `web/`, then `scripts/release-mac.sh`, `-ios.sh`, `-windows.sh`, `-linux.sh` and `-android.sh`. Each stops if something of yours, such as your home folder or team, got into a file.
 4. Tag the commit and upload what is in `build/release`:
 
    ```sh
    git tag v0.9.0 && git push origin v0.9.0
-   gh release create v0.9.0 build/release/*.dmg build/release/SHA256SUMS --title "Kodescape Shell 0.9.0" --notes-file build/release/notes.md
+   gh release create v0.9.0 build/release/*odescape-* build/release/SHA256SUMS --title "Kodescape Shell 0.9.0" --notes-file build/release/notes.md
    ```

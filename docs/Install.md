@@ -1,10 +1,22 @@
 # Install
 
+[Mac](#mac) · [Windows](#windows) · [Linux](#linux) · [Android](#android) · [iPhone and iPad](#iphone-and-ipad) · [Web](#web)
+
+Take the files only from [Releases](https://github.com/shourov00/kodescape-shell/releases/latest). None of them has a paid signature, so most systems warn once. If you would rather not trust a download, [build it yourself](Building.md).
+
+`SHA256SUMS`, next to the files, holds their checksums:
+
+| System | In the folder with the file and `SHA256SUMS` |
+|---|---|
+| Mac | `shasum -a 256 --ignore-missing -c SHA256SUMS` |
+| Linux | `sha256sum --ignore-missing -c SHA256SUMS` |
+| Windows (PowerShell) | `Get-FileHash .\Kodescape-Shell-0.9.0-Setup.exe`, then compare with the line in `SHA256SUMS` |
+
 ## Mac
 
 You need macOS 26 or later, on Apple silicon or Intel.
 
-1. Get `Kodescape-Shell-0.9.0.dmg` from [Releases](https://github.com/shourov00/kodescape-shell/releases/latest). Take it only from there.
+1. Get `Kodescape-Shell-0.9.0.dmg`.
 2. Open it and drag **Kodescape Shell** into **Applications**.
 3. Open the app. macOS says that it cannot check it. Press **Done**.
 4. Open **System Settings > Privacy & Security**, scroll down to Security, press **Open Anyway** and confirm with your password.
@@ -13,17 +25,11 @@ You do this once per version. From then on the app opens normally.
 
 ### Why macOS warns
 
-Apple only vouches for apps whose makers pay for its developer program. This app is not signed that way, so macOS cannot tell who made it. If you would rather not trust a download, [build it yourself](Building.md): your own build opens without a warning.
+Apple only vouches for apps whose makers pay for its developer program. This app is not signed that way, so macOS cannot tell who made it. Your own build opens without a warning.
 
-### Check the download
+### Without the clicks
 
-`SHA256SUMS` is next to the download. In the folder with both files:
-
-```sh
-shasum -a 256 -c SHA256SUMS
-```
-
-It must answer `OK`. After that you can also skip steps 3 and 4 by removing the mark that macOS puts on downloads:
+If the checksum is right, you can skip steps 3 and 4 by removing the mark that macOS puts on downloads:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/Kodescape Shell.app"
@@ -41,9 +47,82 @@ iCloud sync, Sign in with Apple, widgets, servers in the Finder, and keys and se
 
 Make a backup first if you want to keep your hosts: Settings, Sync and Backup. Then delete the app, the folder `~/Library/Application Support/Kodescape Shell`, and the entries `com.kodescape.shell` in Keychain Access.
 
-## iPad and iPhone
+## Windows
 
-You need a Mac with Xcode 26, an iPad or iPhone with version 26 or later, and an Apple ID. The free one is enough.
+You need Windows 10 or 11, 64-bit.
+
+1. Get `Kodescape-Shell-0.9.0-Setup.exe` and open it.
+2. Windows shows a blue screen, "Windows protected your PC", because the file has no paid signature. Press **More info**, then **Run anyway**.
+3. Go through the setup. It installs for you alone and needs no administrator.
+
+The app shows its window with Microsoft Edge WebView2. Windows 11 has it, and so do most computers with Windows 10. If it is missing, the setup offers to open Microsoft's page, where it is free.
+
+**Updating:** run the newer setup. Your vault stays.
+
+**Removing:** Settings, Apps, Installed apps, Kodescape Shell. Your vault stays in `%LOCALAPPDATA%\Kodescape Shell`; delete that folder if you do not need it any more.
+
+## Linux
+
+The app needs WebKitGTK 4.1, which the packages bring with them: Debian 12, Ubuntu 22.04, Fedora, or anything newer.
+
+**Debian, Ubuntu, Mint** (`arm64` instead of `amd64` on ARM)
+
+```sh
+sudo apt install ./kodescape-shell_0.9.0_amd64.deb
+```
+
+**Fedora** (`aarch64` instead of `x86_64` on ARM)
+
+```sh
+sudo dnf install ./kodescape-shell-0.9.0-1.x86_64.rpm
+```
+
+**Any other**, without root:
+
+```sh
+tar xf Kodescape-Shell-0.9.0-linux-x86_64.tar.gz
+cd Kodescape-Shell-0.9.0-linux-x86_64 && sh install.sh
+```
+
+It goes into `~/.local` and tells you if WebKitGTK is missing. On Arch the package is `webkit2gtk-4.1`.
+
+**Updating:** install the newer file the same way. Your vault stays.
+
+**Removing:** `sudo apt remove kodescape-shell`, `sudo dnf remove kodescape-shell`, or `sh install.sh --remove`. Your vault stays in `~/.local/share/kodescape-shell`; delete that folder if you do not need it any more.
+
+## Android
+
+You need Android 10 or later.
+
+1. Get `Kodescape-Shell-0.9.0.apk` on the device and open it.
+2. Android asks whether your browser or file manager may install apps. Allow it, go back and press **Install**. Play Protect may ask once more.
+3. While a terminal is open or a file is copied, the app shows a notification. It keeps Android from ending your connections in the background.
+
+Downloads from a server go to the Downloads folder.
+
+**Updating:** open the newer APK. Your vault stays.
+
+**Removing:** like any app. This deletes the vault on the device, so make a backup first if you do not sync: Settings, Back up.
+
+## iPhone and iPad
+
+You need version 26 of iOS or iPadOS. Apple allows no apps from outside its store unless you sign them yourself, with your own Apple ID. The free one is enough, but then you have to renew the app every 7 days. There are two ways.
+
+### With a sideloading tool
+
+This works from a Mac or a Windows computer, without Xcode.
+
+1. Set up one of these tools as its page says: [AltStore](https://altstore.io), [SideStore](https://sidestore.io) or [Sideloadly](https://sideloadly.io). They are not ours. They ask for your Apple ID, because Apple signs the app for you; use a second Apple ID if you prefer.
+2. Get `Kodescape-Shell-0.9.0.ipa` and open it with the tool.
+3. On the device, trust your Apple ID under Settings, General, VPN & Device Management, and switch on Developer Mode under Settings, Privacy & Security. Then open the app.
+
+AltStore and SideStore renew the app by themselves when they can. Your data stays as long as you do not delete the app.
+
+This edition has no iCloud sync, no Sign in with Apple, no widgets and no servers in the Files app. Sync works [through Firebase](Sync.md).
+
+### With Xcode
+
+You need a Mac with Xcode 26.
 
 1. [Build the core](Building.md#the-app) once.
 2. Create `apple/Config/Local.xcconfig` with a name of your own. Git ignores this file.

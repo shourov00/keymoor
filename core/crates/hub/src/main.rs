@@ -9,11 +9,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::var("HUB_SHOW_KEY").as_deref() != Ok("0") {
         println!("\nOpen this address in your browser. It signs the browser in; keep it to yourself:\n\n    {}\n", app.sign_in_address());
     }
-    let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
         r = hub::serve(app, listener) => r?,
         _ = tokio::signal::ctrl_c() => {}
-        _ = term.recv() => {}
+        _ = told_to_end() => {}
     }
     Ok(())
+}
+#[cfg(unix)]
+async fn told_to_end() {
+    match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        Ok(mut term) => _ = term.recv().await,
+        Err(_) => std::future::pending().await,
+    }
+}
+#[cfg(not(unix))]
+async fn told_to_end() {
+    std::future::pending().await
 }

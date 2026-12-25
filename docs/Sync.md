@@ -4,16 +4,16 @@ Without sync, everything stays on one device. A vault syncs one way or the other
 
 | | Through your Firebase project | Through iCloud |
 |---|---|---|
-| Works on | Mac, iPad, iPhone, web | Mac, iPad, iPhone |
+| Works on | Everything | Mac, iPad, iPhone |
 | You need | A Google account, free plan | A paid Apple membership and your own build |
-| In the Mac download | Yes | No |
+| In the downloads | Yes | No |
 
 ## Your own Firebase project
 
 Settings, Sync and Backup leads you through these steps in the app and in the web version:
 
-1. Create a project in the [Firebase console](https://console.firebase.google.com/). Under Authentication, Sign-in method, switch on Google. For the web version, add the name of your hub under Authentication, Settings, Authorized domains.
-2. Add a web app for the browser and copy its `firebaseConfig`. For Mac, iPad and iPhone, add an Apple app with the bundle ID that the setup shows and download `GoogleService-Info.plist`.
+1. Create a project in the [Firebase console](https://console.firebase.google.com/). Under Authentication, Sign-in method, switch on Google. For the web version, add the name of your hub under Authentication, Settings, Authorized domains. The Windows, Linux and Android apps need `localhost` there, which new projects may not have.
+2. Add a web app for the browser, Windows, Linux and Android, and copy its `firebaseConfig`. For Mac, iPad and iPhone, add an Apple app with the bundle ID that the setup shows and download `GoogleService-Info.plist`.
 3. Sign in with Google.
 4. Create the Firestore database in production mode and publish the rules that the setup shows. **They let in only your account**; without them, others could write into your project.
 

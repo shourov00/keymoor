@@ -48,7 +48,7 @@ function Offer({ problem }: { problem?: string | null }) {
   return (
     <div className="offer">
       <span className="kinds" aria-hidden>{[Laptop, Tablet, Smartphone, Globe].map((Icon, i) => <Icon key={i} size={22} strokeWidth={1.5} />)}</span>
-      <div className="col"><h3>Your servers on all your devices</h3><p className="soft">Hosts, keys and snippets follow you to your Mac, iPad, iPhone and browsers. They are encrypted in this browser first, so Google cannot read them.</p></div>
+      <div className="col"><h3>Your servers on all your devices</h3><p className="soft">Hosts, keys and snippets follow you to every phone, computer and browser. They are encrypted in this {product.here} first, so Google cannot read them.</p></div>
       <GoogleButton disabled={busy} onClick={() => void go()} />
       {problem && <p className="bad small">{cap(problem)}.</p>}
     </div>
@@ -117,7 +117,7 @@ export function SyncSetup({ problem = "" }: { problem?: string }) {
       {step !== "done" && step !== "loading" && <Steps at={step} />}
       {step === "loading" && <Spinner label="Looking" />}
       {step === "project" && <>
-        <p className="soft">Your vault is kept in a Firebase project of your own. The free plan is enough. Everything is encrypted in this browser first, so Google cannot read your hosts, passwords or keys.</p>
+        <p className="soft">Your vault is kept in a Firebase project of your own. The free plan is enough. Everything is encrypted in this {product.here} first, so Google cannot read your hosts, passwords or keys.</p>
         <p className="small faint">Google does see your account, when you sync, how much, how many entries there are, and the names of your devices.</p>
         <ol className="how">
           <li>Open the <Out href="https://console.firebase.google.com/">Firebase console</Out> and create a project. You do not need Google Analytics.</li>
@@ -150,7 +150,7 @@ export function SyncSetup({ problem = "" }: { problem?: string }) {
     </Dialog>
   );
 }
-const Joined = () => <div className="col" style={{ alignItems: "center", padding: "20px 0" }}><span className="tick on" style={{ width: 40, height: 40 }}><Check size={22} aria-hidden /></span><h3>This browser is synced</h3><p className="soft">Changes appear on your other devices within seconds.</p></div>;
+const Joined = () => <div className="col" style={{ alignItems: "center", padding: "20px 0" }}><span className="tick on" style={{ width: 40, height: 40 }}><Check size={22} aria-hidden /></span><h3>This {product.here} is synced</h3><p className="soft">Changes appear on your other devices within seconds.</p></div>;
 
 function RecoveryKey({ text, kept, setKept }: { text: string; kept: boolean; setKept: (v: boolean) => void }) {
   return (
@@ -182,11 +182,11 @@ function Join() {
   const open = () => run(op(way === "key" ? "unlock" : "unlock_passphrase", { text, device: browserName() }));
   return (
     <form className="col" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); void open(); }}>
-      <p className="soft">Your vault is already in use on another device. This browser needs its key.</p>
+      <p className="soft">Your vault is already in use on another device. This {product.here} needs its key.</p>
       <Segments label="How to open it" value={way} onChange={(v) => { setWay(v); set(""); setError(""); }} options={[{ value: "device", label: "Another device" }, { value: "key", label: "Recovery key" }, { value: "phrase", label: "Passphrase" }]} />
       {way === "device" ? (code ? <>
         <div className="code paircode mono" aria-label="Code">{code}</div>
-        <p className="soft">On a device that is already in, open {product.name}. It says that this browser wants to join. Type the code there.</p>
+        <p className="soft">On a device that is already in, open {product.name}. It says that this {product.here} wants to join. Type the code there.</p>
         <p className="row small faint"><Spinner label="Waiting" /> Waiting for the other device</p>
       </> : <div><Button kind="primary" icon={UserPlus} disabled={busy} onClick={() => run(op<string>("ask", { device: browserName() }).then(setCode))}>Ask my other devices</Button></div>) : <>
         <Input label={way === "key" ? "Recovery key" : "Passphrase"} value={text} onChange={(v) => { set(v); setError(""); }} mono={way === "key"} secret={way === "phrase"} hint={way === "phrase" ? "If you set one in the settings of another device" : undefined} />
@@ -249,7 +249,7 @@ function Holders() {
   };
   return <ul className="list">{list.map((h) => {
     const Icon = icons[h.kind];
-    return <li key={h.id} className="item" style={{ padding: "6px 0" }}><Icon size={18} className="faint" aria-hidden /><span className="grow cut">{h.label} {h.is_this_device && <span className="chip accent">This browser</span>}</span>{!h.is_this_device && h.kind !== "recovery_key" && <Button tight onClick={() => void shut(h)}>Shut out</Button>}</li>;
+    return <li key={h.id} className="item" style={{ padding: "6px 0" }}><Icon size={18} className="faint" aria-hidden /><span className="grow cut">{h.label} {h.is_this_device && <span className="chip accent">This {product.here}</span>}</span>{!h.is_this_device && h.kind !== "recovery_key" && <Button tight onClick={() => void shut(h)}>Shut out</Button>}</li>;
   })}</ul>;
 }
 
@@ -268,7 +268,7 @@ export function SyncSettings() {
     locked: ["warn", "Waiting for the key"], signed_out: ["bad", "Your Google sign-in has ended"], failed: ["bad", cap(s.problem ?? "Something went wrong")],
   };
   const signOut = async () => {
-    if (await confirm({ title: "Stop syncing here?", text: "Your vault stays in this browser and in Firebase. To sync again, sign in again.", action: "Stop syncing" })) await attempt(op("sign_out"));
+    if (await confirm({ title: "Stop syncing here?", text: `Your vault stays in this ${product.here} and in Firebase. To sync again, sign in again.`, action: "Stop syncing" })) await attempt(op("sign_out"));
   };
   const again = () => attempt(enter(s.project!));
   const erase = async () => {

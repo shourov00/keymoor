@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { devices, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -94,6 +94,34 @@ test("an address in the search field connects at once", async ({ app, sshd }) =>
   await app.getByText(/Could not connect/).waitFor();
   await app.getByRole("button", { name: "Edit host" }).click();
   await expect(inspector(app).getByLabel("Address")).toHaveValue("127.0.0.1");
+});
+
+test.describe("with an Android keyboard", () => {
+  test.use({ userAgent: devices["Pixel 7"].userAgent });
+  test("fast typing and corrected words arrive once", async ({ app, sshd }) => {
+    await open(app, sshd);
+    // What such a keyboard does: no key is named, and the text of the field changes, here faster than the page draws.
+    const becomes = (...texts: string[]) => app.evaluate((texts) => {
+      const field = window.testing.sessions()[0]!.term.textarea!;
+      field.focus();
+      field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      for (const text of texts) {
+        field.dispatchEvent(new KeyboardEvent("keydown", { keyCode: 229, key: "Unidentified", bubbles: true }));
+        field.value = text;
+        field.dispatchEvent(new CompositionEvent("compositionupdate", { data: text, bubbles: true }));
+        field.dispatchEvent(new InputEvent("input", { inputType: "insertCompositionText", data: text, bubbles: true }));
+      }
+      field.dispatchEvent(new CompositionEvent("compositionend", { data: texts.at(-1), bubbles: true }));
+    }, texts);
+    await becomes("e", "ec", "ech", "echo", "echo ", "echo o", "echo on", "echo ont", "echo one", "echo one-", "echo one-t", "echo one-tw");
+    await becomes("echo one-two", "echo one-two\n");
+    await shows(app, /^one-two$/m);
+    await becomes("echo thre");
+    await becomes("echo three");
+    await becomes("echo the");
+    await app.keyboard.press("Enter");
+    await shows(app, /^the$/m);
+  });
 });
 
 test("panes, typing in all of them, tabs after a reload", async ({ app, sshd }) => {
@@ -236,6 +264,23 @@ test("files: up, down, edit, rename, permissions, delete", async ({ app, sshd })
   await row("up2.txt").waitFor();
   await row("up.bin").waitFor();
   await expect.poll(() => statSync(join(dir, "up.bin")).size).toBe(3_000_000);
+
+  // The connection is lost, as after a sleep: made again when it is needed.
+  sshd.dropConnections();
+  const again = app.waitForEvent("filechooser");
+  await app.getByRole("button", { name: "Add" }).click();
+  await app.getByRole("menuitem", { name: "Upload files" }).click();
+  await (await again).setFiles([{ name: "after.txt", mimeType: "text/plain", buffer: Buffer.from("after") }]);
+  await row("after.txt").waitFor();
+  await expect.poll(() => readFileSync(join(dir, "after.txt"), "utf8")).toBe("after");
+  sshd.dropConnections();
+  await row("folder").dblclick();
+  await app.getByText("This folder is empty").waitFor();
+  await app.getByRole("button", { name: "Up", exact: true }).click();
+  await row("after.txt").click();
+  await app.keyboard.press(mac ? "Meta+Backspace" : "Delete");
+  await dialog(app).getByRole("button", { name: "Delete" }).click();
+  await expect(row("after.txt")).toHaveCount(0);
 
   await row("a.txt").click();
   await row("up2.txt").click({ modifiers: ["Shift"] });
