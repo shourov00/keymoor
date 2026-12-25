@@ -10,5 +10,5 @@ rm -rf "$out/out"
 build_page "$out/web"
 docker build --progress=plain -f desktop/windows.Dockerfile --build-arg "VERSION=$version" --output "type=local,dest=$out/out" . >"$out/build.log" 2>&1 || { tail -40 "$out/build.log"; exit 1; }
 nothing_private "$out/out/app"
-cp "$out/out/Kodescape-Shell-$version-Setup.exe" build/release/
+cp "$out/out/Keymoor-$version-Setup.exe" build/release/
 sums

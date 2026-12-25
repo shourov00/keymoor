@@ -1,5 +1,5 @@
 use super::{json_of, list, owned, port, protocol, secrets, text, App, New, Reader};
-use crate::export::{LISTS, MARK};
+use crate::export::{LISTS, MARK, OLD_MARK};
 use crate::{decode, Entry};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ pub(super) fn kind(v: &Value) -> Option<App> {
     let first = v.as_array().and_then(|l| l.iter().find(|e| e.is_object()));
     let any = |list: &[Value], key: &str| list.iter().any(|e| e.get(key).is_some());
     Some(match v {
-        _ if v["format"] == MARK => App::KodescapeShell,
+        _ if v["format"] == MARK || v["format"] == OLD_MARK => App::Keymoor,
         _ if any(list(v, "hosts"), "ip") => App::Termix,
         _ if v.get("bookmarks").is_some_and(Value::is_array) => App::Electerm,
         _ if v.get("conection_type").is_some() => App::FinalShell,

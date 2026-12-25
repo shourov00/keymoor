@@ -99,7 +99,7 @@ pub fn make(ed25519: bool, application: &str, name: &str, _pin: Option<&str>, ve
     let (application, name) = (wide(application), wide(if name.is_empty() { "SSH" } else { name }));
     let (mut user, mut challenge) = ([0u8; 32], [0u8; 32]);
     getrandom::fill(&mut user).and_then(|()| getrandom::fill(&mut challenge)).map_err(|e| e.to_string())?;
-    let place = WEBAUTHN_RP_ENTITY_INFORMATION { dwVersion: WEBAUTHN_RP_ENTITY_INFORMATION_CURRENT_VERSION, pwszId: application.as_ptr(), pwszName: w!("Kodescape Shell"), ..Default::default() };
+    let place = WEBAUTHN_RP_ENTITY_INFORMATION { dwVersion: WEBAUTHN_RP_ENTITY_INFORMATION_CURRENT_VERSION, pwszId: application.as_ptr(), pwszName: w!("Keymoor"), ..Default::default() };
     let person = WEBAUTHN_USER_ENTITY_INFORMATION {
         dwVersion: WEBAUTHN_USER_ENTITY_INFORMATION_CURRENT_VERSION,
         cbId: user.len() as u32,

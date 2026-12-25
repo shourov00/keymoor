@@ -38,7 +38,7 @@ pub fn targets() -> Vec<ExportTarget> {
     use ExportFormat::*;
     [
         (Everything, "Everything, for all programs", "An archive with all formats of this list and every key as a file of its own. A README in it says which program wants which file."),
-        (Json, "Kodescape Shell (JSON)", "One file with all there is: hosts, groups, keys, logins, snippets, port forwardings and known hosts. This app reads it back."),
+        (Json, "Keymoor (JSON)", "One file with all there is: hosts, groups, keys, logins, snippets, port forwardings and known hosts. This app reads it back."),
         (SshConfig, "OpenSSH", "A config with the keys next to it, for ssh, scp, rsync, Git and every editor that uses them."),
         (Csv, "CSV table", "For spreadsheets, and for Termius: Import, CSV."),
         (Ansible, "Ansible inventory", "Groups become groups of the inventory."),
@@ -69,7 +69,7 @@ fn file(name: impl Into<String>, data: impl Into<Vec<u8>>, private: bool) -> Exp
 }
 
 /// Where the files of an SSH config are expected to be put.
-pub(crate) const PLACE: &str = "~/.ssh/kodescape-shell";
+pub(crate) const PLACE: &str = "~/.ssh/keymoor";
 
 /// A host with everything it inherits, and the login it really uses.
 pub(crate) struct Flat<'a> {
@@ -182,7 +182,7 @@ pub fn export(all: &Import, format: ExportFormat, secrets: bool) -> Vec<Exported
         ExportFormat::Everything => everything(&src),
         ExportFormat::SshConfig => ssh_files(&src),
         ExportFormat::Csv => one("hosts.csv", to_csv(&src)),
-        ExportFormat::Json => one("kodescape-shell.json", to_json(&src)),
+        ExportFormat::Json => one("keymoor.json", to_json(&src)),
         ExportFormat::KnownHosts => one("known_hosts", to_known_hosts(&src)),
         ExportFormat::Putty => vec![file("putty.reg", utf16(&writers::putty(&src)), secrets)],
         ExportFormat::Tabby => one("tabby-profiles.yaml", writers::tabby(&src)),
@@ -226,7 +226,7 @@ fn everything(src: &Source) -> Vec<ExportedFile> {
 fn readme(src: &Source) -> String {
     let all = src.all;
     let mut t = format!(
-        "Exported from Kodescape Shell: {} hosts, {} keys, {} logins, {} snippets, {} port forwardings, {} known hosts.\n\n",
+        "Exported from Keymoor: {} hosts, {} keys, {} logins, {} snippets, {} port forwardings, {} known hosts.\n\n",
         all.hosts.len(), all.keys.len(), all.identities.len(), all.snippets.len(), all.rules.len(), all.known_hosts.len()
     );
     t += if src.secrets {
@@ -235,8 +235,8 @@ fn readme(src: &Source) -> String {
         "Passwords and private keys were left out.\n\n"
     };
     t += &format!(
-        "ssh/                      For OpenSSH. Put the contents into {PLACE} and write this as the\n                          first line of ~/.ssh/config:  Include kodescape-shell/config\n\
-         kodescape-shell.json      Everything, also what the others cannot hold. Kodescape Shell reads it back.\n\
+        "ssh/                      For OpenSSH. Put the contents into {PLACE} and write this as the\n                          first line of ~/.ssh/config:  Include keymoor/config\n\
+         keymoor.json      Everything, also what the others cannot hold. Keymoor reads it back.\n\
          hosts.csv                 A table, also for Termius: Import, CSV.\n\
          putty.reg                 PuTTY and KiTTY: open it on Windows. PuTTY wants keys as .ppk; PuTTYgen converts them.\n\
          tabby-profiles.yaml       Tabby: add its groups and profiles to config.yaml.\n\
@@ -309,7 +309,9 @@ fn to_csv(src: &Source) -> String {
     String::from_utf8(w.into_inner().unwrap_or_default()).unwrap_or_default()
 }
 
-pub(crate) const MARK: &str = "kodescape-shell";
+pub(crate) const MARK: &str = "keymoor";
+/// Version 0.9 wrote this.
+pub(crate) const OLD_MARK: &str = "kodescape-shell";
 pub(crate) const LISTS: [(&str, Kind); 8] = [
     ("groups", Kind::Group), ("hosts", Kind::Host), ("keys", Kind::Key), ("identities", Kind::Identity),
     ("snippet_folders", Kind::SnippetFolder), ("snippets", Kind::Snippet), ("port_forwardings", Kind::PortRule), ("known_hosts", Kind::KnownHost),
@@ -424,6 +426,23 @@ mod tests {
 
     fn text(i: &Import, format: ExportFormat, secrets: bool) -> String {
         crate::decode(&export(i, format, secrets)[0].data)
+    }
+
+    #[test]
+    fn a_line_of_only_an_equals_sign_is_no_app() {
+        let files = [("a.txt".into(), b"a\n=\nb".to_vec())].into();
+        assert!(crate::apps::read(&files, None, &[]).map_or(true, |(apps, _)| apps.is_empty()));
+    }
+
+    #[test]
+    fn reads_an_export_from_before_the_rename() {
+        let old = text(&source(), ExportFormat::Json, true).replace(MARK, OLD_MARK);
+        assert!(old.contains(OLD_MARK) && !old.contains(MARK));
+        let files = [("kodescape-shell.json".into(), old.into_bytes())].into();
+        let (apps, back) = crate::apps::read(&files, None, &[]).unwrap();
+        assert_eq!(apps, ["Keymoor"]);
+        assert_eq!(back.hosts[0].value.settings.password.as_deref(), Some("secret"));
+        assert_eq!(back.rules.len(), 1);
     }
 
     #[test]

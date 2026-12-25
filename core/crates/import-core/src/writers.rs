@@ -143,7 +143,7 @@ pub fn tabby(src: &Source) -> String {
             _ => continue,
         };
         for n in 1..=h.path.len() {
-            let next = format!("kodescape-shell-{}", groups.len() + 1);
+            let next = format!("keymoor-{}", groups.len() + 1);
             groups.entry(h.path[..n].to_vec()).or_insert(next);
         }
         let s = &h.settings;
@@ -214,7 +214,7 @@ pub fn royal(src: &Source) -> String {
             ("Description", Some(h.host.notes.clone()).filter(|n| !n.is_empty()).into()),
         ]));
     }
-    pretty(&json!({ "Name": "Kodescape Shell", "Objects": objects(root) }))
+    pretty(&json!({ "Name": "Keymoor", "Objects": objects(root) }))
 }
 
 /// Safe between the words of a shell: anything unusual goes into quotes.

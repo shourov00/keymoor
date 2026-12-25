@@ -17,7 +17,7 @@ const test = base.extend<{ another: (more?: { account?: string; app?: boolean })
     await use(async ({ account = "ann", app = false } = {}) => {
       const c = await google.browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
       contexts.push(c);
-      if (app) await c.addInitScript(() => Object.assign(window, { kodescape: { app: "linux" } }));
+      if (app) await c.addInitScript(() => Object.assign(window, { keymoor: { app: "linux" } }));
       const page = await c.newPage();
       page.on("pageerror", (e) => wrong.push(String(e)));
       page.on("console", (m) => m.type() === "error" && !/401|403|409|400|404|ERR_|Failed to load/.test(m.text()) && wrong.push(m.text()));
@@ -193,7 +193,7 @@ test("the window of an app signs in through the user's browser", async ({ anothe
   await a.getByRole("heading", { name: "Go on in your browser" }).waitFor();
   // In a real app this page opens in another browser, which has no session with the hub.
   const b = await opened;
-  await b.getByRole("heading", { name: "Sign in to Kodescape Shell" }).waitFor();
+  await b.getByRole("heading", { name: "Sign in to Keymoor" }).waitFor();
   expect(new URL(b.url()).hash).toBe("");
   await look(b, "hand-back");
   await b.evaluate((token) => Object.assign(window.testing, { google: { uid: "ann", email: "ann@example.com", token } }), refreshToken("ann"));

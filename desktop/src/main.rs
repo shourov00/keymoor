@@ -1,4 +1,4 @@
-//! Kodescape Shell for Windows and Linux: the web version in a window of its own, served by a hub inside the same program.
+//! Keymoor for Windows and Linux: the web version in a window of its own, served by a hub inside the same program.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod place;
@@ -15,7 +15,7 @@ use tao::event_loop::{ControlFlow, EventLoop};
 use tao::window::{Icon, WindowBuilder};
 use wry::{NewWindowResponse, WebContext, WebViewBuilder};
 
-const NAME: &str = "Kodescape Shell";
+const NAME: &str = "Keymoor";
 const APP: &str = if cfg!(windows) { "windows" } else { "linux" };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -33,22 +33,22 @@ fn main() {
 }
 
 fn data() -> Result<PathBuf> {
-    if let Some(d) = std::env::var_os("KODESCAPE_DATA") {
+    if let Some(d) = std::env::var_os("KEYMOOR_DATA") {
         return Ok(d.into());
     }
     let of = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let folder = if cfg!(windows) { of("LOCALAPPDATA").map(|d| d.join(NAME)) } else { of("XDG_DATA_HOME").or_else(|| Some(of("HOME")?.join(".local/share"))).map(|d| d.join("kodescape-shell")) };
+    let folder = if cfg!(windows) { of("LOCALAPPDATA").map(|d| d.join(NAME)) } else { of("XDG_DATA_HOME").or_else(|| Some(of("HOME")?.join(".local/share"))).map(|d| d.join("keymoor")) };
     Ok(folder.ok_or("your user folder was not found")?)
 }
 /// Next to the program, or where Linux packages put it.
 fn web() -> Result<PathBuf> {
-    if let Some(w) = std::env::var_os("KODESCAPE_WEB") {
+    if let Some(w) = std::env::var_os("KEYMOOR_WEB") {
         return Ok(w.into());
     }
     let program = std::env::current_exe()?;
     let folder = program.parent().ok_or("the program's folder was not found")?;
     let near = folder.join("web");
-    Ok(if near.is_dir() { near } else { folder.join("../share/kodescape-shell/web") })
+    Ok(if near.is_dir() { near } else { folder.join("../share/keymoor/web") })
 }
 
 /// Starts the hub and returns the address that signs the window in.
@@ -74,7 +74,7 @@ fn check(result: Option<PathBuf>) -> Result<()> {
     let port = listener.local_addr()?.port();
     serve(listener)?;
     let (health, page) = (ask(port, "/api/health")?, ask(port, "/")?);
-    let ok = health.ends_with("ok") && page.contains("<title>Kodescape Shell</title>");
+    let ok = health.ends_with("ok") && page.contains("<title>Keymoor</title>");
     if let Some(f) = result {
         std::fs::write(f, format!("{}\n{}\n", if ok { "ok" } else { "failed" }, page.lines().next().unwrap_or_default()))?;
     }
@@ -110,7 +110,7 @@ fn run() -> Result<()> {
         .with_url(&address)
         .with_clipboard(true)
         .with_devtools(cfg!(debug_assertions))
-        .with_initialization_script(format!("window.kodescape = {{ app: '{APP}' }};"))
+        .with_initialization_script(format!("window.keymoor = {{ app: '{APP}' }};"))
         .with_navigation_handler(move |url| {
             let ours = url.starts_with(&own) || url.starts_with("blob:") || url == "about:blank";
             if !ours {

@@ -1,4 +1,4 @@
-package com.kodescape.shell;
+package com.kodescape.keymoor;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

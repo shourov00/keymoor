@@ -77,7 +77,7 @@ mod other {
 
         #[test]
         fn nothing_is_written_over() {
-            let d = std::env::temp_dir().join(format!("kodescape-names-{}", std::process::id()));
+            let d = std::env::temp_dir().join(format!("keymoor-names-{}", std::process::id()));
             std::fs::create_dir_all(&d).unwrap();
             let next = || free_name(&d, Path::new("/elsewhere/../a.tar"));
             assert_eq!(next(), d.join("a.tar"));

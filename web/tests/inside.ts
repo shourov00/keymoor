@@ -8,7 +8,7 @@ const program = process.env.APP_PROGRAM ?? join(root, "core/target/debug/example
 
 /** With a hub that is part of an app, and the page as this app shows it. */
 export const test = base.extend<{ app: Page }, { inside: Hub }>({
-  userAgent: "Mozilla/5.0 Chrome/140.0 KodescapeShell/linux",
+  userAgent: "Mozilla/5.0 Chrome/140.0 Keymoor/linux",
   inside: [
     async ({}, use) => {
       test.skip(!existsSync(program), "needs `cargo build -p hub --features here --example app`");

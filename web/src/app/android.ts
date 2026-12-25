@@ -8,7 +8,7 @@ export interface Bridge {
   look(light: boolean): void;
   textSize(): number;
 }
-export const android = (window as { kodescapeAndroid?: Bridge }).kodescapeAndroid;
+export const android = (window as { keymoorAndroid?: Bridge }).keymoorAndroid;
 
 if (android) {
   const size = () => { document.documentElement.style.fontSize = `${16 * android.textSize()}px`; };

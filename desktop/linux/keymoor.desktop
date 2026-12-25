@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Kodescape Shell
+Name=Keymoor
 GenericName=SSH client
 Comment=Servers, terminals and files over SSH and SFTP
-Exec=kodescape-shell
-Icon=kodescape-shell
+Exec=keymoor
+Icon=keymoor
 Terminal=false
 Categories=Network;RemoteAccess;
 Keywords=ssh;sftp;terminal;server;
-StartupWMClass=kodescape-shell
+StartupWMClass=keymoor

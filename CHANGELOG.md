@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.10.0 (25 December 2026)
+
+Kodescape Shell is now **Keymoor**, with a new icon. It can do the same as version 0.9.0 and is still a beta, for Mac, Windows, Linux, Android, iPhone, iPad and the browser.
+
+Fixed: importing a text file with a line of only `=` could end the import with a crash.
+
+| System | File |
+|---|---|
+| Mac, macOS 26 or later | `Keymoor-0.10.0.dmg` |
+| Windows 10 and 11, 64-bit | `Keymoor-0.10.0-Setup.exe` |
+| Debian, Ubuntu, Mint | `keymoor_0.10.0_amd64.deb`, or `arm64` |
+| Fedora | `keymoor-0.10.0-1.x86_64.rpm`, or `aarch64` |
+| Any other Linux | `Keymoor-0.10.0-linux-x86_64.tar.gz`, or `aarch64` |
+| Android 10 or later | `Keymoor-0.10.0.apk` |
+| iPhone and iPad, version 26 or later | `Keymoor-0.10.0.ipa`, which you sign with your own Apple ID |
+
+**To install:** none of the files has a paid signature, so most systems warn once. [The install guide](docs/Install.md) says what to press.
+
+**If you have Kodescape Shell 0.9.0:** Keymoor is an app of its own beside it and starts empty. In the old app choose Export, Kodescape Shell (JSON), with passwords and keys. Import that file into Keymoor, delete the file, then remove the old app. If you sync, it is enough to set up sync in Keymoor.
+
+Known limits:
+
+- iPhone, iPad and Android were tried in simulators only. The Windows app was tried with Wine only, without seeing its window. The Fedora package has only been built.
+- The Mac, iPhone and iPad files cannot sync through iCloud and have no widgets. Both need Apple's paid signature.
+- Nobody outside the project has reviewed the encryption.
+
 ## 0.9.0 (25 December 2026)
 
 The first public version, a beta, for Mac, Windows, Linux, Android, iPhone, iPad and the browser.

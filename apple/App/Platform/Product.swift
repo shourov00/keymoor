@@ -19,7 +19,7 @@ enum Product {
     }
     static let iCloudContainer = value("AppICloudContainer")
     #if DOWNLOAD
-    static let folder = URL.applicationSupportDirectory.appending(path: "Kodescape Shell")
+    static let folder = URL.applicationSupportDirectory.appending(path: "Keymoor")
     #else
     static let folder = URL.applicationSupportDirectory
     #endif

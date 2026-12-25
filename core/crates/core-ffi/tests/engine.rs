@@ -277,7 +277,7 @@ fn imports_and_exports() {
     assert!(export(import_core::ExportFormat::SshConfig).contains("Port 2222"));
     assert!(export(import_core::ExportFormat::Csv).contains("Lab,two"));
     let all = w.core.export_files(PERSONAL.into(), import_core::ExportFormat::Everything, true).unwrap();
-    assert_eq!((all.name.as_str(), all.private), ("kodescape-shell.zip", true));
+    assert_eq!((all.name.as_str(), all.private), ("keymoor.zip", true));
 }
 
 #[test]

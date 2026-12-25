@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <group android:scaleX="0.140625" android:scaleY="0.140625" android:translateX="18" android:translateY="18">
-        <path android:pathData="M112,172l84,84l-84,84" android:strokeColor="#FFF" android:strokeWidth="44" android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:pathData="M258,256a70,70 0 1,0 140,0a70,70 0 1,0 -140,0" android:strokeColor="#FFF" android:strokeWidth="44" />
+        <path android:pathData="M115,185l71.5,71l-71.5,71" android:strokeColor="#FFF" android:strokeWidth="47" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M233.5,256a94,94 0 1,1 188,0a94,94 0 1,1 -188,0zM312.5,263.5L302,299.6a3,3 0 0,0 2.9,3.9h45.2a3,3 0 0,0 2.9,-3.9l-10.5,-36.1a30,30 0 1,0 -30,0z" android:fillColor="#FFF" android:fillType="evenOdd" />
     </group>
 </vector>

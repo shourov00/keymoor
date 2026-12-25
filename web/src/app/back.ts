@@ -20,7 +20,7 @@ export function back(): boolean {
 }
 
 export function startOnAndroid(app: Bridge) {
-  (window as { kodescapeBack?: () => boolean }).kodescapeBack = back;
+  (window as { keymoorBack?: () => boolean }).keymoorBack = back;
   let told = 0;
   const tell = () => {
     const n = sessions().length + transfers.value.all.filter((t) => ["waiting", "running"].includes(t.state)).length + Object.keys(tunnels.value.running).length;

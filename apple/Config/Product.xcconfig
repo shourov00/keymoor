@@ -1,15 +1,15 @@
 // Put your own values into Local.xcconfig next to this file; git ignores it.
 
-PRODUCT_DISPLAY_NAME = Kodescape Shell
+PRODUCT_DISPLAY_NAME = Keymoor
 // iCloud, the Keychain and the widgets derive their names from it, so it is hard to change later.
-APP_BUNDLE_ID = com.kodescape.shell
+APP_BUNDLE_ID = com.kodescape.keymoor
 // Ten characters from developer.apple.com > Membership.
 DEVELOPMENT_TEAM =
-MARKETING_VERSION = 0.9.0
-CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.10.0
+CURRENT_PROJECT_VERSION = 2
 
-// Opens links such as kodescape-shell://open?link=…
-URL_SCHEME = kodescape-shell
+// Opens links such as keymoor://open?link=…
+URL_SCHEME = keymoor
 
 // Host name of your account server, without https://. Empty hides accounts, shared vaults, shared
 // terminals and the key page.

@@ -1,4 +1,4 @@
-package com.kodescape.shell;
+package com.kodescape.keymoor;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -83,9 +83,9 @@ public final class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         // The page asks for the size of text itself; this would also stretch the letters of the terminal out of their cells.
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " KodescapeShell/android");
+        s.setUserAgentString(s.getUserAgentString() + " Keymoor/android");
         // Only our own page is ever shown here, so nobody else reaches it.
-        page.addJavascriptInterface(new Bridge(this), "kodescapeAndroid");
+        page.addJavascriptInterface(new Bridge(this), "keymoorAndroid");
         page.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -171,7 +171,7 @@ public final class MainActivity extends Activity {
             finish();
             return;
         }
-        page.evaluateJavascript("window.kodescapeBack ? window.kodescapeBack() : false", closed -> {
+        page.evaluateJavascript("window.keymoorBack ? window.keymoorBack() : false", closed -> {
             if (!"true".equals(closed)) moveTaskToBack(true);
         });
     }

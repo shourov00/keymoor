@@ -4,6 +4,6 @@ fn main() {
         return;
     }
     let mut r = winresource::WindowsResource::new();
-    r.set_icon("app.ico").set("ProductName", "Kodescape Shell").set("FileDescription", "Kodescape Shell").set("LegalCopyright", "Copyright 2026 Fazley Rabbi. Apache License 2.0");
+    r.set_icon("app.ico").set("ProductName", "Keymoor").set("FileDescription", "Keymoor").set("LegalCopyright", "Copyright 2026 Fazley Rabbi. Apache License 2.0");
     r.compile().expect("the icon and version get into the program");
 }

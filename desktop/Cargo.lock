@@ -2537,8 +2537,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "kodescape-shell"
-version = "0.9.0"
+name = "keymoor"
+version = "0.10.0"
 dependencies = [
  "hub",
  "open",
