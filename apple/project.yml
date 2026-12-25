@@ -1,0 +1,129 @@
+# Xcode project, made by `xcodegen` (brew install xcodegen). See Config/Product.xcconfig for names.
+name: App
+options:
+  deploymentTarget: { macOS: "26.0", iOS: "26.0" }
+  createIntermediateGroups: true
+  xcodeVersion: "26.0"
+configs: { Debug: debug, Release: release, Direct: release, Free: release, Download: release }
+configFiles: { Debug: Config/Product.xcconfig, Release: Config/Product.xcconfig, Direct: Config/Product.xcconfig, Free: Config/Product.xcconfig, Download: Config/Product.xcconfig }
+packages:
+  AppLogic: { path: Packages/AppLogic }
+  SwiftTerm: { url: https://github.com/migueldeicaza/SwiftTerm.git, exactVersion: 1.99.6 }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    GENERATE_INFOPLIST_FILE: NO
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    DEAD_CODE_STRIPPING: YES
+  configs:
+    Free: { ICLOUD_CONTAINER: "" }
+    # The Mac app on the releases page. Nothing in it belongs to an Apple ID, and nothing of Local.xcconfig may get in.
+    Download:
+      APP_BUNDLE_ID: com.kodescape.shell
+      DEVELOPMENT_TEAM: ""
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: "-"
+      ICLOUD_CONTAINER: ""
+      ACCOUNT_SERVER: ""
+      FIREBASE_PROJECT: ""
+      FIREBASE_KEY: ""
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_URL_SCHEME: ""
+targets:
+  App:
+    type: application
+    supportedDestinations: [macOS, iOS]
+    sources: [App, Shared, SharedFiles]
+    dependencies:
+      - package: AppLogic
+      - package: SwiftTerm
+      - target: Widgets
+      - target: Files
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: $(PRODUCT_DISPLAY_NAME)
+        PRODUCT_MODULE_NAME: TerminalApp
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Mac.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_HARDENED_RUNTIME: YES
+      configs:
+        # For the edition outside the Mac App Store: local shells, the system's SSH agent, any folder.
+        Direct:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DIRECT
+          "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/MacDirect.entitlements
+        # For an Apple ID without the paid membership, which gets no iCloud, no push and no Sign in with Apple.
+        Free:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DIRECT FREE
+          CODE_SIGN_ENTITLEMENTS: App/Free.entitlements
+          "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/MacFree.entitlements
+        Download:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DIRECT FREE DOWNLOAD
+          CODE_SIGN_IDENTITY: "-"
+          CODE_SIGN_ENTITLEMENTS: ""
+          "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": ""
+  Widgets:
+    type: app-extension
+    supportedDestinations: [macOS, iOS]
+    sources: [Widgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widgets
+        PRODUCT_NAME: Widgets
+        INFOPLIST_FILE: Widgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Widgets/Mac.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+      configs: { Download: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_ENTITLEMENTS: "", "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": "" } }
+  # Servers in the Files app and in the Finder.
+  Files:
+    type: app-extension
+    supportedDestinations: [macOS, iOS]
+    sources: [Files, SharedFiles]
+    dependencies:
+      - package: AppLogic
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).files
+        PRODUCT_NAME: Files
+        PRODUCT_MODULE_NAME: FilesExtension
+        INFOPLIST_FILE: Files/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Files/Files.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Files/Mac.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+      configs: { Download: { CODE_SIGN_IDENTITY: "-", CODE_SIGN_ENTITLEMENTS: "", "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": "" } }
+  UITests:
+    type: bundle.ui-testing
+    supportedDestinations: [macOS, iOS]
+    sources: [UITests]
+    dependencies: [{ target: App }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  App:
+    build: { targets: { App: all } }
+    run: { config: Debug }
+    test: { config: Debug, targets: [UITests] }
+    archive: { config: Release }
+  App (outside the App Store):
+    build: { targets: { App: all } }
+    run: { config: Direct }
+    archive: { config: Direct }
+  App (free Apple ID):
+    build: { targets: { App: all } }
+    run: { config: Free }
+    archive: { config: Free }
+  App (download):
+    build: { targets: { App: all } }
+    run: { config: Download }
+    archive: { config: Download }

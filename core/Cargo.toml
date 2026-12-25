@@ -1,0 +1,117 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+license = "Apache-2.0"
+
+[workspace.dependencies]
+vault-crypto = { path = "crates/vault-crypto" }
+vault-model = { path = "crates/vault-model" }
+vault-store = { path = "crates/vault-store" }
+net-ssh = { path = "crates/net-ssh" }
+term-core = { path = "crates/term-core" }
+insight = { path = "crates/insight" }
+import-core = { path = "crates/import-core" }
+web-clients = { path = "crates/web-clients" }
+core-ffi = { path = "crates/core-ffi" }
+core-web = { path = "crates/core-web" }
+server = { path = "crates/server" }
+hub = { path = "crates/hub" }
+
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_bytes = "0.11"
+ciborium = "0.2"
+uuid = { version = "1", features = ["v4", "serde"] }
+zeroize = { version = "1", features = ["derive"] }
+base64 = "0.22"
+hex = "0.4"
+getrandom = "0.4"
+chacha20poly1305 = "0.11"
+argon2 = "0.6"
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+sha2 = "0.11"
+sha1 = "0.11"
+hkdf = "0.13"
+subtle = "2"
+# russh is pinned exactly: its API and security fixes move quickly.
+russh = { version = "=0.66.2", default-features = false, features = [
+  "ring", "flate2", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp",
+  "kex-sntrup", "key-ecdsa", "key-rsa", "key-mldsa", "key-encryption", "hash-sha1",
+  # Compiled in for old network gear; only offered when a host has "legacy algorithms" switched on.
+  "cipher-aes-cbc", "cipher-3des",
+] }
+russh-sftp = { version = "=4.0.0", features = ["raw-string"] }
+rusqlite = { version = "0.44", features = ["serialize"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros", "fs"] }
+tokio-util = "0.7"
+web-time = "1"
+futures = "0.3"
+async-trait = "0.1"
+bytes = "1"
+parking_lot = "0.12"
+tracing = "0.1"
+uniffi = "=0.33.0"
+proptest = "1"
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = "debuginfo"
+
+# macOS 27 refuses to load stripped macro libraries: "mis-aligned LINKEDIT string pool".
+[profile.release.build-override]
+strip = "none"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# For the browser: small, except where bytes are encrypted. A panic there cannot be caught anyway.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+panic = "abort"
+strip = false
+debug = false
+[profile.web.package.aes]
+opt-level = 3
+[profile.web.package.aes-gcm]
+opt-level = 3
+[profile.web.package.argon2]
+opt-level = 3
+[profile.web.package.blake2]
+opt-level = 3
+[profile.web.package.chacha20]
+opt-level = 3
+[profile.web.package.curve25519-dalek]
+opt-level = 3
+[profile.web.package.ctr]
+opt-level = 3
+[profile.web.package.ghash]
+opt-level = 3
+[profile.web.package.poly1305]
+opt-level = 3
+[profile.web.package.polyval]
+opt-level = 3
+[profile.web.package.russh]
+opt-level = 3
+[profile.web.package.ring]
+opt-level = 3
+[profile.web.package.sha2]
+opt-level = 3
+[profile.web.package.tokio]
+opt-level = 3

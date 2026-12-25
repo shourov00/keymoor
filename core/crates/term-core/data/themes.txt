@@ -1,0 +1,30 @@
+# name | foreground background cursor selection, then the 16 ANSI colours
+# The first four are this app's own; the others are published under permissive licences by their authors.
+Harbor Dark | d8e0e4 0d1417 4fc3dc 1f4350 1b232c ff6b6b 5fd38a f2c464 5aa9ff c38bff 4fd1c5 c9d1da 566373 ff8f8f 86e6a8 ffd98a 8cc4ff d7b0ff 7fe5da f4f7fa
+Harbor Light | 1d2b32 fdfefe 0a6b84 cbe4eb 24303c c62f3b 1e7d45 8f5f00 0b62b5 7b3fc4 0b7a75 d5dce3 66737f d9434f 26934f a87200 1f78d1 9355dc 11908a f3f5f7
+High Contrast Dark | ffffff 000000 ffff00 0050a0 000000 ff5555 55ff55 ffff55 7799ff ff77ff 55ffff e5e5e5 808080 ff8888 88ff88 ffff88 99bbff ffaaff 88ffff ffffff
+High Contrast Light | 000000 ffffff 000000 ffd54a 000000 a80000 005c00 6b4a00 0000b0 7a007a 005a66 d0d0d0 4d4d4d c40000 007000 7f5900 0000e0 960096 006c7a ffffff
+Dracula | f8f8f2 282a36 f8f8f2 44475a 21222c ff5555 50fa7b f1fa8c bd93f9 ff79c6 8be9fd f8f8f2 6272a4 ff6e6e 69ff94 ffffa5 d6acff ff92df a4ffff ffffff
+Nord | d8dee9 2e3440 d8dee9 434c5e 3b4252 bf616a a3be8c ebcb8b 81a1c1 b48ead 88c0d0 e5e9f0 4c566a bf616a a3be8c ebcb8b 81a1c1 b48ead 8fbcbb eceff4
+Solarized Dark | 839496 002b36 839496 073642 073642 dc322f 859900 b58900 268bd2 d33682 2aa198 eee8d5 586e75 cb4b16 859900 b58900 839496 6c71c4 93a1a1 fdf6e3
+Solarized Light | 657b83 fdf6e3 657b83 eee8d5 073642 dc322f 859900 b58900 268bd2 d33682 2aa198 eee8d5 586e75 cb4b16 859900 b58900 839496 6c71c4 93a1a1 fdf6e3
+Gruvbox Dark | ebdbb2 282828 ebdbb2 504945 282828 cc241d 98971a d79921 458588 b16286 689d6a a89984 928374 fb4934 b8bb26 fabd2f 83a598 d3869b 8ec07c ebdbb2
+Gruvbox Light | 3c3836 fbf1c7 3c3836 d5c4a1 fbf1c7 cc241d 98971a d79921 458588 b16286 689d6a 7c6f64 928374 9d0006 79740e b57614 076678 8f3f71 427b58 3c3836
+One Dark | abb2bf 282c34 528bff 3e4451 282c34 e06c75 98c379 e5c07b 61afef c678dd 56b6c2 abb2bf 5c6370 e06c75 98c379 e5c07b 61afef c678dd 56b6c2 ffffff
+One Light | 383a42 fafafa 526fff e5e5e6 383a42 e45649 50a14f c18401 4078f2 a626a4 0184bc a0a1a7 696c77 e45649 50a14f c18401 4078f2 a626a4 0184bc fafafa
+Tokyo Night | c0caf5 1a1b26 c0caf5 283457 15161e f7768e 9ece6a e0af68 7aa2f7 bb9af7 7dcfff a9b1d6 414868 f7768e 9ece6a e0af68 7aa2f7 bb9af7 7dcfff c0caf5
+Tokyo Night Storm | c0caf5 24283b c0caf5 2e3c64 1d202f f7768e 9ece6a e0af68 7aa2f7 bb9af7 7dcfff a9b1d6 414868 f7768e 9ece6a e0af68 7aa2f7 bb9af7 7dcfff c0caf5
+Catppuccin Mocha | cdd6f4 1e1e2e f5e0dc 585b70 45475a f38ba8 a6e3a1 f9e2af 89b4fa f5c2e7 94e2d5 bac2de 585b70 f38ba8 a6e3a1 f9e2af 89b4fa f5c2e7 94e2d5 a6adc8
+Catppuccin Macchiato | cad3f5 24273a f4dbd6 5b6078 494d64 ed8796 a6da95 eed49f 8aadf4 f5bde6 8bd5ca b8c0e0 5b6078 ed8796 a6da95 eed49f 8aadf4 f5bde6 8bd5ca a5adcb
+Catppuccin Latte | 4c4f69 eff1f5 dc8a78 acb0be 5c5f77 d20f39 40a02b df8e1d 1e66f5 ea76cb 179299 acb0be 6c6f85 d20f39 40a02b df8e1d 1e66f5 ea76cb 179299 bcc0cc
+Rose Pine | e0def4 191724 524f67 403d52 26233a eb6f92 31748f f6c177 9ccfd8 c4a7e7 ebbcba e0def4 6e6a86 eb6f92 31748f f6c177 9ccfd8 c4a7e7 ebbcba e0def4
+Rose Pine Dawn | 575279 faf4ed cecacd dfdad9 f2e9e1 b4637a 286983 ea9d34 56949f 907aa9 d7827e 575279 9893a5 b4637a 286983 ea9d34 56949f 907aa9 d7827e 575279
+Everforest Dark | d3c6aa 2d353b d3c6aa 543a48 475258 e67e80 a7c080 dbbc7f 7fbbb3 d699b6 83c092 d3c6aa 859289 e67e80 a7c080 dbbc7f 7fbbb3 d699b6 83c092 d3c6aa
+Kanagawa | dcd7ba 1f1f28 c8c093 2d4f67 16161d c34043 76946a c0a36e 7e9cd8 957fb8 6a9589 c8c093 727169 e82424 98bb6c e6c384 7fb4ca 938aa9 7aa89f dcd7ba
+Night Owl | d6deeb 011627 80a4c2 1d3b53 011627 ef5350 22da6e addb67 82aaff c792ea 21c7a8 ffffff 575656 ef5350 22da6e ffeb95 82aaff c792ea 7fdbca ffffff
+Monokai | f8f8f2 272822 f8f8f0 49483e 272822 f92672 a6e22e f4bf75 66d9ef ae81ff a1efe4 f8f8f2 75715e f92672 a6e22e f4bf75 66d9ef ae81ff a1efe4 f9f8f5
+Ayu Mirage | cccac2 1f2430 ffcc66 33415e 191e2a ed8274 87d96c facc6e 6dcbfa dabafa 90e1c6 c7c7c7 686868 f28779 d5ff80 ffd173 73d0ff dfbfff 95e6cb ffffff
+Flexoki Dark | cecdc3 100f0f cecdc3 403e3c 100f0f d14d41 879a39 d0a215 4385be ce5d97 3aa99f 878580 575653 af3029 66800b ad8301 205ea6 a02f6f 24837b cecdc3
+Flexoki Light | 100f0f fffcf0 100f0f cecdc3 100f0f af3029 66800b ad8301 205ea6 a02f6f 24837b 6f6e69 b7b5ac d14d41 879a39 d0a215 4385be ce5d97 3aa99f cecdc3
+Green Phosphor | 33ff66 0a0f0a 66ff99 1f4d2a 0a0f0a ff5f56 33ff66 b6ff5f 3fd98b 7dffb0 5fffd0 a8ffc0 2f7a44 ff8a80 66ff99 d2ff8a 6fe8ac a5ffcb 90ffe0 e0ffe8
+Amber Phosphor | ffb000 140d00 ffc84a 5a3e00 140d00 ff6a3d d9a300 ffb000 e09030 ffa05a ffcf70 ffd68a 8a6000 ff8f66 f0c030 ffc84a f0ac5a ffbe85 ffe09a fff0cc

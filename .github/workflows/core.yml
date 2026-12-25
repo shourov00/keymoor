@@ -1,0 +1,46 @@
+name: Core
+on:
+  workflow_dispatch:
+concurrency:
+  group: core-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults: { run: { working-directory: core } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: cargo-${{ hashFiles('core/Cargo.lock', 'core/rust-toolchain.toml') }}
+      - name: Programs the tests talk to
+        working-directory: .
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq openssh-server dropbear-bin mosh tmux zsh fish socat squid putty-tools libudev-dev pkg-config psmisc
+          sudo systemctl stop ssh squid || true
+          sudo mkdir -p /run/sshd
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 25 }
+      - name: Firestore emulator
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/firestore.jar" https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.23.0.jar
+          echo "05fc86a1b77fd2c2cb145b54a23755a48fdd990699aff2916b8d560bff55867a  $RUNNER_TEMP/firestore.jar" | sha256sum -c
+          echo "FIRESTORE_EMULATOR_JAR=$RUNNER_TEMP/firestore.jar" >> "$GITHUB_ENV"
+      - name: Rust, as in core/rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked --workspace --no-fail-fast
+      # Known vulnerabilities, licences that would bind the app, unknown origins: core/deny.toml.
+      - name: Dependencies
+        if: success() || failure()
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with: { manifest-path: core/Cargo.toml, command: check }

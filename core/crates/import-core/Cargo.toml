@@ -1,0 +1,28 @@
+[package]
+name = "import-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+vault-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+russh.workspace = true
+uuid.workspace = true
+base64.workspace = true
+csv = "1"
+hmac = "0.13"
+roxmltree = "0.21"
+sha1 = "0.11"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+poly1305 = "0.9"
+salsa20 = "0.11"
+snap = "1"
+
+[dev-dependencies]
+tempfile.workspace = true

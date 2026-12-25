@@ -1,0 +1,62 @@
+name: App
+on:
+  workflow_dispatch:
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Core from an earlier run
+        id: core
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            apple/Packages/CoreKit/CoreFFI.xcframework
+            apple/Packages/CoreKit/Generated
+          key: core-${{ hashFiles('core/**', 'scripts/build-core.sh', 'scripts/patch-bindings.py', '!core/crates/server/**', '!core/**/tests/**') }}
+      - name: Build the core for all Apple platforms
+        if: steps.core.outputs.cache-hit != 'true'
+        run: scripts/build-core.sh all
+      - name: Keep the core
+        if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            apple/Packages/CoreKit/CoreFFI.xcframework
+            apple/Packages/CoreKit/Generated
+          # Not computed again: building changes the folder.
+          key: ${{ steps.core.outputs.cache-primary-key }}
+      - name: Behaviour tests on the Mac
+        run: swift test --package-path apple/Packages/AppLogic --filter "PureTests|AppTests"
+      - name: Xcode project
+        if: success() || failure()
+        run: |
+          command -v xcodegen >/dev/null || brew install --quiet xcodegen
+          cd apple && xcodegen --quiet
+      # Restricted entitlements (iCloud, Sign in with Apple) need a developer account, so these builds
+      # leave them out.
+      - name: Build for the iPad simulator
+        if: success() || failure()
+        run: scripts/build-app.sh ipad
+      - name: Build for the Mac
+        if: success() || failure()
+        run: scripts/build-app.sh mac
+      - name: Build the edition outside the Mac App Store
+        if: success() || failure()
+        run: scripts/build-app.sh direct
+      - name: Walk through the app on an iPad simulator and the Mac
+        id: walk
+        run: scripts/test-app.sh
+      - name: Keep the pictures
+        if: always() && steps.walk.outcome != 'skipped'
+        uses: actions/upload-artifact@v6
+        with:
+          name: pictures
+          path: build/pictures
+          retention-days: 14

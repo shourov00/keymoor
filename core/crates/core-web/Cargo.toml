@@ -1,0 +1,39 @@
+[package]
+name = "core-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Only the browser has a use for this crate; elsewhere it is empty.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+core-ffi.workspace = true
+vault-model.workspace = true
+vault-store.workspace = true
+vault-crypto.workspace = true
+net-ssh.workspace = true
+term-core.workspace = true
+web-clients.workspace = true
+import-core.workspace = true
+insight.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["io-util", "sync", "macros"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["WebSocket", "BinaryType", "MessageEvent", "CloseEvent", "Event"] }
+send_wrapper = { version = "0.6", features = ["futures"] }
+console_error_panic_hook = "0.1"
+# These switch on the browser's random numbers in what the other crates use.
+uuid = { workspace = true, features = ["js"] }
+getrandom04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
+getrandom03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }

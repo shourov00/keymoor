@@ -1,0 +1,28 @@
+// Put your own values into Local.xcconfig next to this file; git ignores it.
+
+PRODUCT_DISPLAY_NAME = Kodescape Shell
+// iCloud, the Keychain and the widgets derive their names from it, so it is hard to change later.
+APP_BUNDLE_ID = com.kodescape.shell
+// Ten characters from developer.apple.com > Membership.
+DEVELOPMENT_TEAM =
+MARKETING_VERSION = 0.9.0
+CURRENT_PROJECT_VERSION = 1
+
+// Opens links such as kodescape-shell://open?link=…
+URL_SCHEME = kodescape-shell
+
+// Host name of your account server, without https://. Empty hides accounts, shared vaults, shared
+// terminals and the key page.
+ACCOUNT_SERVER =
+
+// Empty: the app asks for a Firebase project when sync is set up.
+FIREBASE_PROJECT =
+FIREBASE_KEY =
+// The project's iOS client, and the same with its parts reversed.
+GOOGLE_CLIENT_ID =
+GOOGLE_URL_SCHEME =
+
+ICLOUD_CONTAINER = iCloud.$(APP_BUNDLE_ID)
+APP_GROUP = group.$(APP_BUNDLE_ID)
+
+#include? "Local.xcconfig"

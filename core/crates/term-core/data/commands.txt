@@ -1,0 +1,244 @@
+# command: description, then indented subcommands and options
+git: Version control
+  add: Stage changes
+  bisect: Find the commit that broke something
+  branch: List, create or delete branches
+  checkout: Switch branches or restore files
+  cherry-pick: Apply a commit from elsewhere
+  clone: Copy a repository
+  commit: Record staged changes
+  commit -m: Commit with a message
+  commit --amend: Change the last commit
+  diff: Show changes
+  diff --staged: Show staged changes
+  fetch: Download changes
+  init: Create a repository
+  log: Show history
+  log --oneline --graph: Compact history
+  merge: Join branches
+  pull: Fetch and merge
+  push: Upload commits
+  rebase: Replay commits on another base
+  remote -v: List remotes
+  reset: Move the branch or unstage
+  restore: Restore files
+  show: Show a commit
+  stash: Put changes aside
+  stash pop: Bring changes back
+  status: Show what changed
+  switch: Switch branches
+  tag: List or create tags
+docker: Containers
+  build: Build an image
+  compose up -d: Start services in the background
+  compose down: Stop and remove services
+  compose logs -f: Follow service logs
+  compose ps: List services
+  exec -it: Run a command in a container
+  images: List images
+  inspect: Show details
+  logs -f: Follow a container's log
+  ps: List running containers
+  ps -a: List all containers
+  pull: Download an image
+  restart: Restart a container
+  rm: Remove a container
+  rmi: Remove an image
+  run: Start a new container
+  run --rm -it: Try an image interactively
+  start: Start a container
+  stats: Live resource use
+  stop: Stop a container
+  system df: Disk use
+  volume ls: List volumes
+kubectl: Kubernetes
+  apply -f: Apply a file
+  config get-contexts: List clusters
+  config use-context: Switch cluster
+  describe pod: Details of a pod
+  exec -it: Run a command in a pod
+  get deployments: List deployments
+  get events: Recent events
+  get nodes: List nodes
+  get pods: List pods
+  get pods -A: Pods in all namespaces
+  get services: List services
+  logs -f: Follow a pod's log
+  port-forward: Forward a local port
+  rollout restart: Restart a deployment
+  rollout status: Watch a rollout
+  scale: Change the number of replicas
+  top nodes: Resource use of nodes
+systemctl: System services
+  daemon-reload: Reload unit files
+  disable: Do not start at boot
+  enable --now: Start now and at boot
+  list-timers: Scheduled units
+  list-units --failed: Units that failed
+  reload: Reload configuration
+  restart: Restart a service
+  start: Start a service
+  status: State of a service
+  stop: Stop a service
+journalctl: System log
+  -b: Since the last boot
+  -f: Follow new entries
+  -k: Kernel messages
+  -n 100: Last 100 lines
+  -p err: Errors only
+  -u: One service
+  --since "1 hour ago": Recent entries
+apt: Debian and Ubuntu packages
+  autoremove: Remove unused packages
+  install: Install packages
+  list --upgradable: Pending updates
+  purge: Remove with configuration
+  remove: Remove packages
+  search: Find packages
+  show: Package details
+  update: Refresh package lists
+  upgrade: Install updates
+dnf: Fedora and RHEL packages
+  check-update: Pending updates
+  install: Install packages
+  remove: Remove packages
+  search: Find packages
+  upgrade: Install updates
+brew: macOS packages
+  install: Install a package
+  list: Installed packages
+  search: Find packages
+  services list: Background services
+  update: Refresh Homebrew
+  upgrade: Install updates
+npm: Node packages
+  ci: Install exactly what is locked
+  install: Install packages
+  run: Run a script
+  run build: Build
+  run dev: Start development mode
+  start: Start the app
+  test: Run tests
+tmux: Terminal multiplexer
+  attach -t: Attach to a session
+  kill-session -t: End a session
+  ls: List sessions
+  new -s: New named session
+ufw: Firewall
+  allow: Allow traffic
+  delete: Delete a rule
+  deny: Block traffic
+  enable: Turn on
+  status numbered: Show rules
+  status verbose: Show state
+ip: Network configuration
+  addr: Addresses
+  link: Interfaces
+  route: Routes
+ssh-keygen: SSH keys
+  -t ed25519: New Ed25519 key
+  -R: Forget a host
+  -lf: Show a fingerprint
+tar: Archives
+  -czf: Create .tar.gz
+  -xzf: Extract .tar.gz
+  -tzf: List .tar.gz
+terraform: Infrastructure as code
+  apply: Make the changes
+  destroy: Remove everything
+  init: Prepare the folder
+  plan: Preview changes
+  validate: Check the files
+cargo: Rust builds
+  build --release: Optimised build
+  clippy: Lints
+  run: Build and run
+  test: Run tests
+cat: Show a file
+cd: Change folder
+chmod: Change permissions
+chown: Change owner
+cp: Copy files
+crontab: Scheduled jobs
+  -e: Edit
+  -l: List
+curl: Transfer data
+  -I: Headers only
+  -L: Follow redirects
+  -O: Save under the same name
+  -sS: Quiet, but show errors
+df: Free disk space
+  -h: Readable sizes
+dig: DNS lookup
+du: Disk use
+  -sh *: Size of each item here
+find: Find files
+free: Memory use
+  -h: Readable sizes
+grep: Search text
+  -rn: Recursively, with line numbers
+  -i: Ignore case
+head: Start of a file
+history: Commands used before
+htop: Process monitor
+kill: End a process
+less: Read a file page by page
+ln: Links
+  -s: Symbolic link
+ls: List files
+  -la: All files with details
+  -lah: All files with readable sizes
+lsof: Open files
+  -i: Network connections
+  -i -P -n: Ports in use, numeric
+mkdir: Create a folder
+  -p: With parents
+mount: Mount file systems
+mv: Move or rename
+nano: Text editor
+netstat: Network connections
+  -tulpn: Listening ports
+nginx: Web server
+  -t: Check the configuration
+  -s reload: Reload the configuration
+passwd: Change password
+ping: Test a connection
+ps: Processes
+  aux: Every process
+pwd: Current folder
+reboot: Restart the machine
+rm: Delete files
+rsync: Synchronise files
+  -avz: Archive, verbose, compressed
+  -avz --progress: With progress
+scp: Copy over SSH
+screen: Terminal multiplexer
+  -ls: List sessions
+  -r: Reattach
+sed: Edit text streams
+  -i: Edit files in place
+shutdown: Turn off
+  -h now: Now
+ss: Socket statistics
+  -tulpn: Listening ports
+ssh: Secure shell
+ssh-copy-id: Install a public key
+sudo: Run as administrator
+su: Switch user
+tail: End of a file
+  -f: Follow
+  -n 100: Last 100 lines
+top: Process monitor
+touch: Create a file
+traceroute: Route to a host
+uname: System name
+  -a: Everything
+unzip: Extract .zip
+uptime: How long it has been running
+vim: Text editor
+watch: Repeat a command
+wc: Count lines
+  -l: Lines only
+wget: Download files
+whoami: Current user
+zip: Create .zip

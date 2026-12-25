@@ -1,0 +1,211 @@
+use crate::time::Clock;
+use serde::Serialize;
+use serde_json::Value;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+#[serde(rename_all = "snake_case")]
+pub enum LogLevel {
+    Error,
+    Warning,
+    Info,
+    Debug,
+}
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct LogLine {
+    /// Unix seconds, if the line says so.
+    pub at: Option<f64>,
+    pub level: LogLevel,
+    pub program: Option<String>,
+    pub text: String,
+}
+
+pub struct LineReader {
+    clock: Clock,
+}
+impl LineReader {
+    pub fn new(now: f64, utc_offset: i32) -> Self {
+        Self { clock: Clock { now, offset: utc_offset.into() } }
+    }
+    pub fn read(&self, line: &str) -> LogLine {
+        if line.starts_with('{') {
+            if let Ok(v) = serde_json::from_str::<Value>(line) {
+                if v.get("__REALTIME_TIMESTAMP").is_some() {
+                    return self.journal(&v);
+                }
+                let (at, level) = self.json(&v);
+                return LogLine { at, level, program: None, text: line.to_owned() };
+            }
+        }
+        let clean = without_colors(line);
+        let line = clean.as_deref().unwrap_or(line);
+        let (mut at, mut rest) = match self.clock.leading(line) {
+            Some((t, n)) => (Some(t), &line[n..]),
+            None => (None, line),
+        };
+        // Containers: the time was put in front of a line that may have its own, or be JSON.
+        if at.is_some() && rest.starts_with('{') {
+            if let Ok(v) = serde_json::from_str::<Value>(rest) {
+                return LogLine { at, level: self.json(&v).1, program: None, text: rest.to_owned() };
+            }
+        }
+        if let Some((_, n)) = at.and_then(|_| self.clock.leading(rest)) {
+            rest = &rest[n..];
+        }
+        let access = access(rest);
+        if at.is_none() {
+            at = access.and_then(|(open, _)| self.clock.common(&rest[open + 1..])).map(|t| t.0);
+        }
+        if let Some((_, status)) = access {
+            let level = if status >= 500 { LogLevel::Error } else if status >= 400 { LogLevel::Warning } else { LogLevel::Info };
+            return LogLine { at, level, program: None, text: rest.to_owned() };
+        }
+        let (program, text) = if at.is_some() { syslog(rest) } else { (None, rest) };
+        LogLine { at, level: level_of(text), program, text: text.to_owned() }
+    }
+
+    fn journal(&self, v: &Value) -> LogLine {
+        let get = |k: &str| v.get(k).and_then(Value::as_str);
+        let text = match &v["MESSAGE"] {
+            Value::String(s) => s.clone(),
+            // Not text: given as a list of bytes.
+            Value::Array(a) => String::from_utf8_lossy(&a.iter().map(|b| b.as_u64().unwrap_or(63) as u8).collect::<Vec<_>>()).into_owned(),
+            _ => String::new(),
+        };
+        let text = without_colors(&text).unwrap_or(text);
+        let level = match get("PRIORITY").and_then(|p| p.parse::<u8>().ok()) {
+            Some(0..=3) => LogLevel::Error,
+            Some(4) => LogLevel::Warning,
+            Some(7) => LogLevel::Debug,
+            // Most services write everything with the same priority.
+            _ => level_of(&text),
+        };
+        LogLine {
+            at: get("__REALTIME_TIMESTAMP").and_then(|t| t.parse::<f64>().ok()).map(|t| t / 1e6),
+            level,
+            program: get("SYSLOG_IDENTIFIER").or_else(|| get("_COMM")).map(Into::into),
+            text,
+        }
+    }
+    fn json(&self, v: &Value) -> (Option<f64>, LogLevel) {
+        let at = ["time", "ts", "timestamp", "@timestamp", "t", "date"].iter().find_map(|k| v.get(k)).and_then(|t| match t {
+            Value::Number(n) => n.as_f64().map(|n| if n > 1e11 { n / 1000.0 } else { n }).filter(|n| *n > 1e8),
+            Value::String(s) => self.clock.leading(s).map(|t| t.0),
+            _ => None,
+        });
+        let level = match ["level", "severity", "lvl", "log.level", "levelname"].iter().find_map(|k| v.get(k)) {
+            Some(Value::String(s)) => level_of(s),
+            // As pino writes it.
+            Some(Value::Number(n)) => match n.as_u64().unwrap_or(30) {
+                50.. => LogLevel::Error,
+                40.. => LogLevel::Warning,
+                0..=20 => LogLevel::Debug,
+                _ => LogLevel::Info,
+            },
+            _ => match v.get("status").and_then(Value::as_u64) {
+                Some(500..=599) => LogLevel::Error,
+                Some(400..=499) => LogLevel::Warning,
+                _ => LogLevel::Info,
+            },
+        };
+        (at, level)
+    }
+}
+
+/// `web sshd[123]: message` without the host name, which is the same everywhere.
+fn syslog(s: &str) -> (Option<String>, &str) {
+    let whole = (None, s);
+    let Some((_host, rest)) = s.split_once(' ') else { return whole };
+    let Some((who, text)) = rest.split_once(": ").or_else(|| rest.strip_suffix(':').map(|w| (w, ""))) else { return whole };
+    let name = who.split('[').next().unwrap_or_default();
+    let fine = !name.is_empty() && name.len() <= 48 && !who.contains(' ') && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_./()@".contains(c));
+    if fine { (Some(name.to_owned()), text) } else { whole }
+}
+fn access(s: &str) -> Option<(usize, u16)> {
+    let open = s.find('[').filter(|i| *i < 200)?;
+    let close = open + s[open..].find("] \"")?;
+    let after = &s[close + 3..];
+    let mut end = 0;
+    let mut escaped = false;
+    for (i, c) in after.char_indices() {
+        match c {
+            '\\' if !escaped => escaped = true,
+            '"' if !escaped => {
+                end = i;
+                break;
+            }
+            _ => escaped = false,
+        }
+    }
+    let status = after.get(end + 1..)?.trim_start().get(..3)?.parse().ok()?;
+    (100..600).contains(&status).then_some((open, status))
+}
+fn level_of(text: &str) -> LogLevel {
+    let head = text.char_indices().nth(240).map_or(text, |(i, _)| &text[..i]);
+    let mut level = LogLevel::Info;
+    for w in head.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).filter(|w| (3..=10).contains(&w.len())) {
+        let is = |all: &[&str]| all.iter().any(|a| a.eq_ignore_ascii_case(w));
+        if is(&["error", "err", "fatal", "crit", "critical", "alert", "emerg", "emergency", "panic", "exception", "traceback", "segfault"]) {
+            return LogLevel::Error;
+        }
+        if is(&["warn", "warning", "failed", "failure", "denied", "refused", "invalid", "timeout"]) {
+            level = LogLevel::Warning;
+        }
+        if level == LogLevel::Info && is(&["debug", "trace"]) {
+            level = LogLevel::Debug;
+        }
+    }
+    level
+}
+fn without_colors(s: &str) -> Option<String> {
+    if !s.contains(|c: char| c.is_control() && c != '\t') {
+        return None;
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut c = s.chars().peekable();
+    while let Some(x) = c.next() {
+        if x == '\u{1b}' {
+            if c.next_if_eq(&'[').is_some() {
+                while c.next().is_some_and(|x| !('@'..='~').contains(&x)) {}
+            }
+        } else if x == '\t' || !x.is_control() {
+            out.push(x);
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_lines_of_all_kinds() {
+        let r = LineReader::new(1_798_000_000.0, 0);
+        let t = |line: &str| {
+            let l = r.read(line);
+            (l.at.map(|a| a as i64), l.level, l.program.unwrap_or_default(), l.text)
+        };
+        use LogLevel::*;
+        let at = Some(1_767_323_045);
+        let row = |at, level, who: &str, text: &str| (at, level, who.to_owned(), text.to_owned());
+        assert_eq!(t("Jan  2 03:04:05 web sshd[12]: Failed password for root"), row(at, Warning, "sshd", "Failed password for root"));
+        assert_eq!(t("2026-01-02T03:04:05+00:00 web kernel: all fine"), row(at, Info, "kernel", "all fine"));
+        assert_eq!(t("2026/01/02 03:04:05 [error] 7#7: *1 open() failed"), row(at, Error, "", "[error] 7#7: *1 open() failed"));
+        let access = "1.2.3.4 - - [02/Jan/2026:03:04:05 +0000] \"GET /a\\\"b HTTP/1.1\" 502 10 \"-\" \"Mozilla error\"";
+        assert_eq!(t(access), row(at, Error, "", access));
+        assert_eq!(t(&access.replace(" 502 ", " 200 ")).1, Info, "only the status counts");
+        assert_eq!(t("\u{1b}[31mERROR\u{1b}[0m broke"), row(None, Error, "", "ERROR broke"));
+        assert_eq!(t("{\"level\":40,\"time\":1767323045000,\"msg\":\"x\"}").0, at);
+        assert_eq!(t("{\"level\":40,\"time\":1767323045000,\"msg\":\"x\"}").1, Warning);
+        assert_eq!(t("2026-01-02T03:04:05.123456789Z 2026-01-02 03:04:04.9 DEBUG started"), row(at, Debug, "", "DEBUG started"));
+        assert_eq!(t("2026-01-02T03:04:05Z {\"severity\":\"ERROR\"}"), row(at, Error, "", "{\"severity\":\"ERROR\"}"));
+        let journal = r#"{"__REALTIME_TIMESTAMP":"1767323045000000","PRIORITY":"3","SYSLOG_IDENTIFIER":"app","MESSAGE":"hi"}"#;
+        assert_eq!(t(journal), row(at, Error, "app", "hi"));
+        assert_eq!(t(r#"{"__REALTIME_TIMESTAMP":"1767323045000000","PRIORITY":"6","_COMM":"app","MESSAGE":[104,105,255]}"#), row(at, Info, "app", "hi\u{fffd}"));
+        assert_eq!(t("just text"), row(None, Info, "", "just text"));
+        assert_eq!(t(""), row(None, Info, "", ""));
+        assert_eq!(t("{broken"), row(None, Info, "", "{broken"));
+    }
+}

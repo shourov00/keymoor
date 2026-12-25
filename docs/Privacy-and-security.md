@@ -1,0 +1,37 @@
+# Privacy and security
+
+## What leaves your device
+
+| What | Where to | When |
+|---|---|---|
+| SSH, SFTP, Mosh, Telnet | The server you chose | When you connect |
+| The encrypted vault | Your Firebase project or your iCloud | Only if you switch on sync |
+| Addresses to check, tokens for messages | Your own hub | Only if you use the monitor |
+| Your question, and the output you want explained | Anthropic or OpenAI, with your own API key | Only when you use the assistant |
+| Five characters of a password's hash | haveibeenpwned.com | Only when you ask for the leak check |
+
+There is no usage data, no crash report and no server of ours in between.
+
+## The vault
+
+- Every entry is encrypted on the device. The key is in the system's Keychain, or, in the browser, stored so that the page cannot export it, and optionally behind a password.
+- Entries are tied to their place, so a sync service cannot swap, move or replay them unnoticed.
+- The recovery key is the only way back if all devices are lost. We cannot reset it.
+
+## Connections
+
+- A new host key is shown to you before anything is sent. A changed one stops the connection.
+- Old, weak algorithms are off until you switch them on for a single host.
+- In the web version SSH runs in the browser. The hub sees encrypted bytes only.
+
+## What the app changes on your servers
+
+Looking changes nothing and installs nothing. These do change a server, and only when you press them: installing a key, the fixes on the Security tab, blocking an address, installing the monitor, the small script behind it, and the Wazuh agent. "Allow Keys Only" is tried out first and taken back if the app cannot get in with a key.
+
+## How it is tested
+
+All importers, key readers, record formats and everything that reads terminal output are tested with damaged input. The connection code is tested against OpenSSH, Dropbear, Mosh and others.
+
+**No outside review of the encryption has taken place.** Until then, treat this as a beta.
+
+To report a weakness, see [SECURITY.md](../SECURITY.md).

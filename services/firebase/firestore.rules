@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// One account only: anyone with a Google account could sign in to the project otherwise.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid && uid == 'YOUR-ACCOUNT-ID';
+      }
+      // Each sign-in has its own time, which stays the same for as long as it lasts.
+      function session() {
+        return string(request.auth.token.auth_time);
+      }
+      function open() {
+        return mine() && !('ended' in get(/databases/$(database)/documents/users/$(uid)/sessions/$(session())).data);
+      }
+
+      match /records/{id} {
+        function sealed(d) {
+          return d.keys().hasOnly(['data', 'at', 'gone']) && d.at == request.time
+            && (d.get('gone', false) == true || (d.data is bytes && d.data.size() <= 1000000));
+        }
+        allow read, delete: if open();
+        allow create, update: if open() && sealed(request.resource.data);
+      }
+
+      // Never deleted: a sign-in that was ended could come back otherwise.
+      match /sessions/{id} {
+        function next() {
+          return request.resource.data;
+        }
+        function changes(names) {
+          return next().diff(resource.data).affectedKeys().hasOnly(names);
+        }
+        function described() {
+          return next().info is bytes && next().info.size() <= 2000;
+        }
+        allow get: if mine() && (id == session() || open());
+        allow list: if open();
+        allow create: if mine() && id == session() && described()
+          && next().keys().hasOnly(['info', 'began', 'seen']) && next().began == request.time && next().seen == request.time;
+        allow update: if open() && id == session() && changes(['info', 'seen']) && described() && next().seen == request.time;
+        allow update: if open() && !('ended' in resource.data) && changes(['ended', 'by', 'erase'])
+          && next().ended == request.time && next().by == session() && next().erase is bool;
+        allow update: if mine() && id == session() && resource.data.get('erase', false) == true && changes(['erased']) && next().erased == true;
+      }
+    }
+  }
+}
