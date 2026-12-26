@@ -119,6 +119,8 @@ What was on the screen of a terminal is saved by itself, encrypted like the rest
 
 ### Private access
 
+<img src="docs/images/machines.png" alt="Four machines reached through a server, three of them online, and a fifth that asks to be let in with a code">
+
 Reach a computer at home from anywhere, without opening a port and without a VPN. The machine calls one of your servers, and the app reaches it through that one.
 
 - A list of your machines that shows which are online

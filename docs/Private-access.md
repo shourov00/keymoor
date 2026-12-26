@@ -28,6 +28,8 @@ SSH stays encrypted from your device to the machine. The server passes it on and
 
 ## The list
 
+<img src="images/machines.png" alt="Four machines reached through a server, three of them online, and a fifth that asks to be let in with a code">
+
 It shows which machines are online, since when, or when they were last seen. A machine counts as offline about 45 seconds after its network breaks, and it can take a minute to come back. A machine that sleeps is offline.
 
 ## Good to know
