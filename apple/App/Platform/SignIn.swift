@@ -54,6 +54,16 @@ final class SignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthorization
         guard let client = Self.client(for: sync), client.hasSuffix(".apps.googleusercontent.com") else { throw CoreError.Failed(message: "The Google client ID of the project is missing") }
         try await sync.signInToFirebase(try await google(client: client, scheme: client.split(separator: ".").reversed().joined(separator: "."), nonce: nil))
     }
+    /// Google only deletes an account shortly after a sign-in.
+    func deleteAccount(_ sync: SyncCenter) async throws {
+        let account = sync.firebase?.uid
+        try await firebase(sync)
+        guard sync.firebase?.uid == account else {
+            try await sync.signOutOfFirebase()
+            throw CoreError.Failed(message: "That was another account, so nothing was deleted. Sign in with the right one and try again")
+        }
+        try await sync.deleteFirebaseAccount()
+    }
     /// The project comes with the app. A browser may have told the hub of another one.
     func findProject(_ app: AppModel) async throws {
         guard app.sync.firebase == nil, let c = await app.monitors.firebaseConfig() ?? Product.firebaseConfig else { return }

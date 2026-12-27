@@ -238,6 +238,88 @@ fn the_rules_let_in_nobody_else() {
 }
 
 #[test]
+fn many_people_share_a_project() {
+    let Some(g) = Google::start_for_everyone() else { return };
+    let (ann, ann2, eve) = (device(&g, "ann"), device(&g, "ann"), device(&g, "eve"));
+    add(&ann, "ann's");
+    add(&eve, "eve's");
+    let key = start(&g, &ann, "A").recovery_key.unwrap();
+    assert!(start(&g, &eve, "E").recovery_key.is_some());
+    start(&g, &ann2, "A2");
+    ann2.core.unlock_with_recovery_key(PERSONAL.into(), key, "A2".into()).unwrap();
+    for w in [&ann2, &ann, &eve, &ann2] {
+        sync(&g, w);
+    }
+    assert_eq!((labels(&ann), labels(&ann2), labels(&eve)), (vec!["ann's".to_owned()], vec!["ann's".to_owned()], vec!["eve's".to_owned()]));
+
+    let docs = format!("projects/{PROJECT}/databases/(default)/documents");
+    let query = |of: &str, all: bool| json!({ "structuredQuery": { "from": [{ "collectionId": of, "allDescendants": all }] } });
+    let now = |f: &str| json!({ "fieldPath": f, "setToServerValue": "REQUEST_TIME" });
+    let commit = |who: Option<&str>, write: Value| g.call(who, &format!("{docs}:commit"), json!({ "writes": [write] })).0;
+    let hello = |of: &str| json!({ "update": { "name": format!("{docs}/users/{of}/sessions/1000"), "fields": { "info": { "bytesValue": "AAAA" } } }, "updateTransforms": [now("began"), now("seen")] });
+    // Eve talks to the database without the app, properly signed in to an account of her own.
+    assert_eq!(commit(Some("eve"), hello("eve")), 200);
+    assert_eq!(g.call(Some("eve"), &format!("{docs}/users/eve:runQuery"), query("records", false)).0, 200);
+    let ring = format!("{docs}/users/ann/records/keyring");
+    let session = g.wait(ann.core.clone().firebase_sessions()).unwrap()[0].id.clone();
+    for who in [None, Some("eve")] {
+        for of in ["records", "sessions"] {
+            assert_eq!(g.call(who, &format!("{docs}/users/ann:runQuery"), query(of, false)).0, 403);
+            assert_eq!(g.call(who, &format!("{docs}:runQuery"), query(of, true)).0, 403);
+        }
+        assert_eq!(g.call(who, &format!("{docs}:runQuery"), query("users", false)).0, 403);
+        assert_eq!(g.call(who, &format!("{docs}:batchGet"), json!({ "documents": [ring] })).0, 403);
+        assert_eq!(commit(who, json!({ "update": { "name": ring, "fields": { "data": { "bytesValue": "AAAA" } } }, "updateTransforms": [now("at")] })), 403);
+        assert_eq!(commit(who, json!({ "delete": ring })), 403);
+        assert_eq!(commit(who, hello("ann")), 403);
+        assert_eq!(commit(who, json!({ "delete": format!("{docs}/users/ann/sessions/{session}") })), 403);
+        assert_eq!(commit(who, json!({ "update": { "name": format!("{docs}/anything/x"), "fields": {} } })), 403);
+    }
+    assert_eq!(commit(Some("eve"), json!({ "update": { "name": format!("{docs}/users/eve/other/x"), "fields": {} } })), 403);
+    // While there is a vault, nobody leaves the list, not even its owner.
+    assert_eq!(commit(Some("eve"), json!({ "delete": format!("{docs}/users/eve/sessions/1000") })), 403);
+
+    g.wait(ann.core.clone().delete_firebase_account()).unwrap();
+    let left = |who: &str, of: &str| {
+        let all = g.call(Some("owner"), &format!("{docs}/users/{who}:runQuery"), query(of, false)).1;
+        all.as_array().unwrap().iter().filter(|r| r["document"].is_object()).count()
+    };
+    assert_eq!((left("ann", "records"), left("ann", "sessions")), (0, 0));
+    assert!(left("eve", "records") > 1 && left("eve", "sessions") == 2);
+    assert_eq!((ann.core.firebase_status().unwrap().unwrap().uid, labels(&ann)), (String::new(), vec!["ann's".to_owned()]));
+    let e = g.wait(ann2.core.clone().sync_with_firebase()).unwrap_err();
+    assert!(e.to_string().contains("was deleted"), "{e}");
+    assert_eq!((ann2.core.firebase_status().unwrap().unwrap().uid, labels(&ann2)), (String::new(), vec!["ann's".to_owned()]));
+    assert_eq!((left("ann", "records"), left("ann", "sessions")), (0, 0));
+    assert_eq!(sync(&g, &eve).state, SyncState::Active);
+}
+
+#[test]
+fn a_quiet_device_misses_nothing() {
+    let Some(g) = Google::start("ann") else { return };
+    let (a, b) = (device(&g, "ann"), device(&g, "ann"));
+    let key = start(&g, &a, "A").recovery_key.unwrap();
+    start(&g, &b, "B");
+    b.core.unlock_with_recovery_key(PERSONAL.into(), key, "B".into()).unwrap();
+    let ids: Vec<_> = (0..150).map(|i| add(&a, &format!("h{i:03}"))).collect();
+    for w in [&b, &a, &b] {
+        sync(&g, w);
+    }
+    for round in 0..3 {
+        // The second of these no longer looks back.
+        for _ in 0..2 {
+            b.core.forget_firebase_timers();
+            sync(&g, &b);
+        }
+        change(&a, &ids[round], json!({ "label": format!("round {round}") }));
+        sync(&g, &a);
+        sync(&g, &b);
+        assert_eq!(b.core.host(ids[round].clone()).unwrap().unwrap().value.label, format!("round {round}"));
+    }
+    assert_eq!(labels(&a), labels(&b));
+}
+
+#[test]
 fn devices_are_listed_and_signed_out() {
     let Some(g) = Google::start("ann") else { return };
     let named = |label: &str| {

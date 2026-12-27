@@ -1,9 +1,14 @@
 import type { Engine } from "../core/pkg/core_web.js";
 import type { FirebaseSession, SyncStatus } from "../core/types";
+import { isShared } from "../product";
 
-/** Between looks for news, while somebody is here and while nobody is. */
 const SOON = 4_000;
-const LATER = 30_000;
+/** Until the next look for news. Everybody who shares a project shares its daily allowance, and each look uses some of it. */
+function pause(shared: boolean, locked: boolean, unused: number) {
+  if (!shared) return unused > 120_000 ? 30_000 : SOON;
+  if (locked && unused < 600_000) return 10_000;
+  return unused > 120_000 ? 1_800_000 : 120_000;
+}
 
 export class Sync {
   status: SyncStatus = { phase: "off", problem: null, last: null, project: null, uid: "", email: "", waiting: [] };
@@ -14,6 +19,9 @@ export class Sync {
   private due = 0;
   constructor(private engine: () => Engine | null, private used: () => number, private tell: () => void, private stored: () => Promise<void>, private arrived: (s: FirebaseSession[]) => void, private label: string) {}
 
+  private get pause() {
+    return pause(isShared(this.status.project?.project_id), this.status.phase === "locked", Date.now() - this.used());
+  }
   private get off() {
     return this.status.phase === "off";
   }
@@ -95,8 +103,7 @@ export class Sync {
       } finally {
         this.busy = false;
         if (!this.off && this.engine()) {
-          const idle = Date.now() - this.used() > 120_000;
-          this.soon(this.failures ? Math.min(SOON * 2 ** this.failures, 300_000) : idle ? LATER : SOON);
+          this.soon(this.failures ? Math.min(SOON * 2 ** this.failures, 300_000) : this.pause);
         }
       }
     });
@@ -112,7 +119,7 @@ export class Sync {
     await this.refresh();
     if (op === "start") this.set({ phase: (r as { state: string }).state === "locked" ? "locked" : "ready", problem: null, last: Math.round(Date.now() / 1000) });
     if (["resume", "unlock", "unlock_passphrase", "answer", "revoke", "set_passphrase", "recovery_key", "contents", "end_sessions"].includes(op)) await this.round();
-    else if (!this.off) this.soon(SOON);
+    else if (!this.off) this.soon(this.pause);
     return r;
   }
 }

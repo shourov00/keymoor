@@ -20,7 +20,7 @@ pub enum FirebaseError {
     SignedOut,
     #[error("the database refuses access. Its rules must be published first")]
     Rules,
-    #[error("today’s free allowance of your Firebase project is used up. Syncing goes on tomorrow")]
+    #[error("today’s free allowance of the Firebase project is used up. Syncing goes on tomorrow")]
     Quota,
     #[error("changed on another device")]
     Conflict,
@@ -110,7 +110,14 @@ pub enum Base {
 }
 
 pub fn earlier(at: &str, seconds: i64) -> String {
-    let t = time(at).and_then(|t| t.checked_sub(time::Duration::seconds(seconds)));
+    moved(at, time::Duration::seconds(-seconds))
+}
+/// The next moment that Firestore can tell apart.
+pub fn just_after(at: &str) -> String {
+    moved(at, time::Duration::microseconds(1))
+}
+fn moved(at: &str, by: time::Duration) -> String {
+    let t = time(at).and_then(|t| t.checked_add(by));
     t.and_then(|t| t.format(&time::format_description::well_known::Rfc3339).ok()).unwrap_or(at.into())
 }
 fn time(at: &str) -> Option<time::OffsetDateTime> {
@@ -186,6 +193,7 @@ fn sign_in_error(a: Answer) -> FirebaseError {
     match text.split([' ', ':']).next().unwrap_or_default() {
         "TOKEN_EXPIRED" | "INVALID_REFRESH_TOKEN" | "USER_NOT_FOUND" | "USER_DISABLED" | "INVALID_GRANT" => FirebaseError::SignedOut,
         "OPERATION_NOT_ALLOWED" => FirebaseError::Refused("Google sign-in is not switched on in the Firebase project (Authentication, Sign-in method)".into()),
+        "CREDENTIAL_TOO_OLD_LOGIN_AGAIN" => FirebaseError::Refused("Google wants you to sign in again before it deletes the account".into()),
         "INVALID_IDP_RESPONSE" => FirebaseError::Refused("Google did not accept this sign-in for the Firebase project".into()),
         _ if text.contains("API key not valid") => FirebaseError::Refused("the API key of the Firebase project is not right".into()),
         _ => a.check().err().unwrap_or(FirebaseError::SignedOut),
@@ -391,6 +399,25 @@ impl Firestore {
         let update = json!({ "name": self.session_name(id), "fields": { "erased": { "booleanValue": true } } });
         self.change_sessions(vec![json!({ "update": update, "updateMask": { "fieldPaths": ["erased"] }, "currentDocument": { "exists": true } })]).await
     }
+    /// Deletes the list of sign-ins, this one last, because the rules look it up.
+    pub async fn erase_sessions(&self, mine: &str) -> Result<()> {
+        let delete = |id: &str| json!({ "delete": self.session_name(id) });
+        loop {
+            let others: Vec<_> = self.sessions(None).await?.into_iter().filter(|s| s.id != mine).map(|s| delete(&s.id)).collect();
+            if others.is_empty() {
+                return self.change_sessions(vec![delete(mine)]).await;
+            }
+            for some in others.chunks(10) {
+                self.change_sessions(some.to_vec()).await?;
+            }
+        }
+    }
+    /// Google only does this shortly after a sign-in. The token in use stays good for up to an hour.
+    pub async fn delete_account(&self) -> Result<()> {
+        let body = json!({ "idToken": self.token().await? });
+        let a = send(self.http.post(format!("{}/v1/accounts:delete?key={}", self.endpoints.identity, self.project.api_key)).json(&body)).await?;
+        if a.status < 300 { Ok(()) } else { Err(sign_in_error(a)) }
+    }
     pub async fn erase(&self) -> Result<()> {
         loop {
             let body = json!({ "structuredQuery": {
@@ -415,6 +442,7 @@ mod tests {
     #[test]
     fn times() {
         assert_eq!(earlier("2026-12-22T11:00:05.123456Z", 20), "2026-12-22T10:59:45.123456Z");
+        assert_eq!(just_after("2026-12-22T11:00:05.123Z"), "2026-12-22T11:00:05.123001Z");
         assert_eq!(unix_seconds("1970-01-02T00:00:01.5Z"), Some(86401));
         assert!(is_later("2026-12-22T11:00:05.1Z", "2026-12-22T11:00:05Z") && !is_later("2026-12-22T11:00:05Z", "2026-12-22T11:00:05Z"));
     }

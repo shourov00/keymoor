@@ -117,7 +117,8 @@ Linux servers, over SSH. Nothing gets installed.
 | Hosts from AWS, DigitalOcean and Azure | ◐ | |
 | Encrypted backup file, app lock | ● | |
 | Check for reused, weak, unused and leaked passwords and keys | ● | |
-| Sync through your Firebase project, list of devices, signing out from afar | ● | |
+| Sync by signing in with Google, list of devices, signing out from afar | ● | In the downloads from 0.12.0 |
+| Sync through your own Firebase project | ● | |
 | Sync through iCloud | ○ | Needs a paid Apple membership and your own build |
 | Shared vaults | ◐ | Needs your own account server |
 

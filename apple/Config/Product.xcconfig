@@ -5,8 +5,8 @@ PRODUCT_DISPLAY_NAME = Keymoor
 APP_BUNDLE_ID = com.kodescape.keymoor
 // Ten characters from developer.apple.com > Membership.
 DEVELOPMENT_TEAM =
-MARKETING_VERSION = 0.11.0
-CURRENT_PROJECT_VERSION = 3
+MARKETING_VERSION = 0.12.0
+CURRENT_PROJECT_VERSION = 4
 
 // Opens links such as keymoor://open?link=…
 URL_SCHEME = keymoor
@@ -18,6 +18,8 @@ ACCOUNT_SERVER =
 // Empty: the app asks for a Firebase project when sync is set up.
 FIREBASE_PROJECT =
 FIREBASE_KEY =
+// 1 if many people sync through that project, which then needs services/firebase/everyone.rules.
+FIREBASE_SHARED =
 // The project's iOS client, and the same with its parts reversed.
 GOOGLE_CLIENT_ID =
 GOOGLE_URL_SCHEME =

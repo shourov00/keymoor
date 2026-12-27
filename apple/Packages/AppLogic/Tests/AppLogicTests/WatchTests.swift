@@ -230,7 +230,8 @@ final class WatchTests: AppCase {
         XCTAssertNil(again.hub)
     }
 
-    func testStaysInStepThroughFirestore() async throws {
+    /// Google and its database, stood in for on this computer. Skips the test without the emulator.
+    private func startGoogle(rules text: String) async throws {
         let store = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/firebase/emulators")
         let jar = try? FileManager.default.contentsOfDirectory(at: store, includingPropertiesForKeys: nil).first { $0.pathExtension == "jar" }
         try XCTSkipIf(jar == nil, "no Firestore emulator")
@@ -240,12 +241,53 @@ final class WatchTests: AppCase {
         #endif
         let (db, google) = (freePort(), freePort())
         let rules = folder.appendingPathComponent("rules")
-        try String(contentsOf: root.appendingPathComponent("services/firebase/firestore.rules"), encoding: .utf8).replacingOccurrences(of: "YOUR-ACCOUNT-ID", with: "ann").write(to: rules, atomically: true, encoding: .utf8)
+        try text.write(to: rules, atomically: true, encoding: .utf8)
         try run("/usr/bin/env", ["java", "-jar", jar!.path, "--host", "127.0.0.1", "--port", "\(db)", "--rules", rules.path], wait: false)
         try run("/usr/bin/env", ["python3", "-I", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("google.py").path, "\(google)"], wait: false)
         try await waitForPort(google)
         try await waitForPort(db, seconds: 30)
         setenv("FIREBASE_TEST_ENDPOINTS", "http://127.0.0.1:\(db) http://127.0.0.1:\(google)", 1)
+    }
+    private func rules(_ name: String) throws -> String { try String(contentsOf: root.appendingPathComponent("services/firebase/\(name)"), encoding: .utf8) }
+
+    func testSharesTheBuiltInProject() async throws {
+        try await startGoogle(rules: rules("everyone.rules"))
+        defer { unsetenv("FIREBASE_TEST_ENDPOINTS") }
+        func device(_ name: String, _ account: String) async throws -> AppModel {
+            let a = try app(name, services: FakeServices(name, .init()))
+            a.sync.sharedProject = "demo-moor"
+            a.sync.start()
+            XCTAssertFalse(a.sync.isShared)
+            try a.sync.setFirebaseProject("projectId: \"demo-moor\", apiKey: \"key\"")
+            XCTAssertTrue(a.sync.isShared)
+            try await a.sync.signInToFirebase(account)
+            var h = blankHost()
+            (h.label, h.address) = (name, "x.example")
+            _ = try a.core.saveHost(vaultId: personal, id: nil, value: h)
+            XCTAssertEqual(a.library.vault(personal)?.syncLogs, true)
+            try await a.sync.use(.firebase)
+            try await wait("the first round of \(name)") { a.sync.phase == .upToDate }
+            return a
+        }
+        let ann = try await device("ann's", "ann")
+        let eve = try await device("eve's", "eve")
+        // Each has a new vault, and logs stay out of the shared space.
+        for a in [ann, eve] {
+            XCTAssertNotNil(a.sync.newRecoveryKey)
+            XCTAssertEqual(a.library.vault(personal)?.syncLogs, false)
+        }
+        try await ann.sync.deleteFirebaseAccount()
+        XCTAssertEqual(ann.sync.route, .off)
+        XCTAssertEqual(ann.sync.firebase?.uid, "")
+        XCTAssertEqual(try ann.core.hosts(vaultId: nil).map(\.value.label), ["ann's"])
+        eve.sync.syncNow()
+        try await eve.sync.loadSessions()
+        XCTAssertEqual(eve.sync.sessions.count, 1)
+        XCTAssertEqual(eve.sync.route, .firebase)
+    }
+
+    func testStaysInStepThroughFirestore() async throws {
+        try await startGoogle(rules: rules("firestore.rules").replacingOccurrences(of: "YOUR-ACCOUNT-ID", with: "ann"))
         defer { unsetenv("FIREBASE_TEST_ENDPOINTS") }
 
         let keychain = FakeServices.Shared()

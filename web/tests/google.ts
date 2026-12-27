@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import { freePort, until } from "./world";
 
 const owner = "ann";
+const rules = (name: string) => readFileSync(resolve(import.meta.dirname, "../../services/firebase", name), "utf8");
 export const project = "demo-moor";
 
 function emulator(): string | undefined {
@@ -30,12 +31,14 @@ export class Google {
   /** Everything the pages sent and got. */
   traffic = "";
   online = true;
+  /** Accounts that were deleted. */
+  deleted = new Set<string>();
   private constructor(private dir: string, private java: ChildProcess, private servers: { close(): unknown }[], readonly browser: Browser) {}
   static installed = !!emulator();
-  static async start() {
+  static async start({ everyone = false } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "google-"));
     const p = (n: string) => join(dir, n);
-    writeFileSync(p("firestore.rules"), readFileSync(resolve(import.meta.dirname, "../../services/firebase/firestore.rules"), "utf8").replace("YOUR-ACCOUNT-ID", owner));
+    writeFileSync(p("firestore.rules"), everyone ? rules("everyone.rules") : rules("firestore.rules").replace("YOUR-ACCOUNT-ID", owner));
     const port = await freePort();
     const java = spawn("java", ["-jar", emulator()!, "--host", "127.0.0.1", "--port", String(port), "--rules", p("firestore.rules")], { cwd: dir, stdio: "ignore" });
     execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-subj", "/CN=googleapis.com", "-keyout", p("key"), "-out", p("cert")], { stdio: "ignore" });
@@ -50,7 +53,12 @@ export class Google {
         if (q.headers.host === "securetoken.googleapis.com") {
           const given = new URLSearchParams(body.toString()).get("refresh_token")!;
           const [, uid, at] = given.split("-") as [string, string, string];
+          if (g.deleted.has(uid)) return void a.writeHead(400, { ...cors, "content-type": "application/json" }).end(JSON.stringify({ error: { code: 400, message: "USER_NOT_FOUND" } }));
           return void a.writeHead(200, { ...cors, "content-type": "application/json" }).end(JSON.stringify({ id_token: idToken(uid, Number(at)), user_id: uid, refresh_token: given, expires_in: "3600" }));
+        }
+        if (q.headers.host === "identitytoolkit.googleapis.com") {
+          g.deleted.add(JSON.parse(Buffer.from(JSON.parse(body.toString()).idToken.split(".")[1], "base64url").toString()).sub);
+          return void a.writeHead(200, { ...cors, "content-type": "application/json" }).end("{}");
         }
         g.traffic += q.url + body.toString();
         const { origin, host, ...headers } = q.headers;
@@ -64,11 +72,11 @@ export class Google {
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const here = (server.address() as AddressInfo).port;
-    // The pages' only way out. It leads to the two hosts above and nowhere else.
+    // The pages' only way out. It leads to the hosts above and nowhere else.
     const proxy = createProxy((_, a) => void a.writeHead(502).end());
     proxy.on("connect", (q, socket, head) => {
       socket.on("error", () => {});
-      if (!/^(firestore|securetoken)\.googleapis\.com:443$/.test(q.url!)) return void socket.end("HTTP/1.1 502 Not here\r\n\r\n");
+      if (!/^(firestore|securetoken|identitytoolkit)\.googleapis\.com:443$/.test(q.url!)) return void socket.end("HTTP/1.1 502 Not here\r\n\r\n");
       const inner = connect(here, "127.0.0.1", () => {
         socket.write("HTTP/1.1 200 OK\r\n\r\n");
         inner.write(head);

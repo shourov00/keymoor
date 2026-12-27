@@ -44,6 +44,7 @@ pub async fn run(core: Arc<Core>, op: &str, a: Args) -> JsResult<String> {
         "stop" => core.stop_firebase_sync(),
         "answer" => core.answer_waiting_device(a.id, a.code).await,
         "erase" => core.erase_firebase().await,
+        "delete_account" => core.delete_firebase_account().await,
         "unlock" => core.unlock_with_recovery_key(vault(), a.text, a.device),
         "unlock_passphrase" => core.unlock_with_passphrase(vault(), a.text, a.device),
         "set_passphrase" => core.set_vault_passphrase(vault(), a.text),

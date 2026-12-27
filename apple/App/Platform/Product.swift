@@ -12,6 +12,8 @@ enum Product {
     static let googleClient = value("AppGoogleClientID")
     static let googleScheme = value("AppGoogleURLScheme")
     static let firebaseProject = value("AppFirebaseProject")
+    /// The project that everybody with this build syncs through, if there is one.
+    static let sharedProject = value("AppFirebaseShared") == nil ? nil : firebaseProject
     /// Written as the Firebase console shows it.
     static var firebaseConfig: String? {
         guard let p = firebaseProject, let k = value("AppFirebaseKey") else { return nil }

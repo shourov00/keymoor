@@ -109,6 +109,8 @@
 	<string>$(FIREBASE_PROJECT)</string>
 	<key>AppFirebaseKey</key>
 	<string>$(FIREBASE_KEY)</string>
+	<key>AppFirebaseShared</key>
+	<string>$(FIREBASE_SHARED)</string>
 	<key>AppICloudContainer</key>
 	<string>$(ICLOUD_CONTAINER)</string>
 	<key>AppGroup</key>

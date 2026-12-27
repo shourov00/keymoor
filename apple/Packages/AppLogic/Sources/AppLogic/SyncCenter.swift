@@ -36,6 +36,9 @@ public final class SyncCenter {
     public private(set) var joinCode: String?
     /// Shown once, to be written down.
     public var newRecoveryKey: String?
+    /// The Firebase project that everybody with this build syncs through, if there is one.
+    @ObservationIgnored public var sharedProject: String?
+    public var isShared: Bool { sharedProject != nil && firebase?.project.projectId == sharedProject }
     @ObservationIgnored unowned let app: AppModel
     @ObservationIgnored let cloud: CloudSync?
     @ObservationIgnored private var loops: [String: (task: Task<Void, Never>, wake: Wake)] = [:]
@@ -199,6 +202,8 @@ public final class SyncCenter {
     }
     private func useFirebase() async throws {
         guard firebase?.uid.isEmpty == false else { throw SyncProblem.notSignedIn }
+        // They can be large, and everybody shares the space.
+        if isShared, let v = app.library.vault(personal), v.syncLogs { try app.core.updateVault(id: v.id, name: v.name, syncCredentials: v.syncCredentials, syncLogs: false) }
         stopPersonal()
         do {
             let s = try await app.core.startFirebaseSync(deviceLabel: app.services.deviceName, withKeychain: true)
@@ -251,6 +256,24 @@ public final class SyncCenter {
         do { try await app.core.eraseFirebase() } catch { startPersonal(); throw error }
         leftFirebase()
     }
+    /// Only for a project that many people share, and right after a sign-in to the same account.
+    public func deleteFirebaseAccount() async throws {
+        if route == .firebase { stopPersonal() }
+        do { try await app.core.deleteFirebaseAccount() } catch {
+            if !endedElsewhere() { startPersonal() }
+            throw error
+        }
+        leftFirebase()
+    }
+    func returned() {
+        if route == .firebase, isShared { syncNow() }
+    }
+    /// Seconds until the next look for news. Everybody who shares a project shares its daily allowance, and each look uses some of it.
+    private func pause(locked: Bool) -> Double {
+        if !isShared { return locked ? 4 : 20 }
+        if !app.isActive { return 1800 }
+        return locked ? 10 : 120
+    }
     /// The code to type on a device that is already in; it hears of the request by itself.
     public func askOtherDevices() async throws -> String {
         let code = try await app.core.askToJoinFirebase(deviceLabel: app.services.deviceName)
@@ -272,7 +295,7 @@ public final class SyncCenter {
         let task = Task { [weak self] in
             var pause = 2.0
             while !Task.isCancelled {
-                var nap = 20.0
+                var nap = 0.0
                 do {
                     let r = try await core.syncWithFirebase()
                     guard !Task.isCancelled, let self else { return }
@@ -284,7 +307,7 @@ public final class SyncCenter {
                     }
                     self.finished(personal)
                     pause = 2
-                    if r.state == .locked { nap = 4 }
+                    nap = self.pause(locked: r.state == .locked)
                 } catch {
                     guard !Task.isCancelled, let self else { return }
                     if self.endedElsewhere() { return self.app.report(error) }

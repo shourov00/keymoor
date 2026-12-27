@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.12.0 (27 December 2026)
+
+New: **sync by signing in with Google**. The downloads no longer need a Firebase project of your own: sign in on each device, and your hosts, keys and snippets are there. Everything is encrypted on the device first, so we cannot read it. A project of your own still works, and stays in use if you have set one up. [How it works, and what we can see](docs/Sync.md).
+
+- **Delete My Account** deletes your vault, the list of devices and the account.
+- Syncing reads much less from Firebase after many entries changed at once.
+
+Still a beta, for Mac, Windows, Linux, Android, iPhone, iPad and the browser.
+
+| System | File |
+|---|---|
+| Mac, macOS 26 or later | `Keymoor-0.12.0.dmg` |
+| Windows 10 and 11, 64-bit | `Keymoor-0.12.0-Setup.exe` |
+| Debian, Ubuntu, Mint | `keymoor_0.12.0_amd64.deb`, or `arm64` |
+| Fedora | `keymoor-0.12.0-1.x86_64.rpm`, or `aarch64` |
+| Any other Linux | `Keymoor-0.12.0-linux-x86_64.tar.gz`, or `aarch64` |
+| Android 10 or later | `Keymoor-0.12.0.apk` |
+| iPhone and iPad, version 26 or later | `Keymoor-0.12.0.ipa`, which you sign with your own Apple ID |
+
+**To install:** none of the files has a paid signature, so most systems warn once. [The install guide](docs/Install.md) says what to press.
+
+**To update from 0.11.0:** install the new file over the old one. Your vault stays. On a Mac, macOS may ask whether the new version may use the key in your Keychain: choose **Always Allow**.
+
+Known limits:
+
+- Signing in with a real Google account was tried on a Mac only. On the other systems it was tested with a stand-in for Google, so [tell us](https://github.com/shourov00/keymoor/issues) if it does not work.
+- Everybody shares one free Firebase allowance. If it is used up, syncing pauses until the next day, and the app goes on working on each device.
+- Session logs do not sync through the shared project.
+- iPhone, iPad and Android were tried in simulators only. The Windows app was tried with Wine only, without seeing its window. The Fedora package has only been built.
+- The Mac, iPhone and iPad files cannot sync through iCloud and have no widgets. Both need Apple's paid signature.
+- Nobody outside the project has reviewed the encryption.
+
 ## 0.11.0 (25 December 2026)
 
 New: **private access**. Reach a machine at home through a server of your own, without opening a port and without a VPN. The new page Machines lists them and shows which are online. You need a Linux server that both can reach. [How it works](docs/Private-access.md).

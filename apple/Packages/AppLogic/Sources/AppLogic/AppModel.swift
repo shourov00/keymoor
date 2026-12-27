@@ -60,7 +60,7 @@ public final class AppModel {
     @ObservationIgnored public var onDataChanged: (() -> Void)?
     @ObservationIgnored public var onSessionClosed: ((UUID) -> Void)?
     @ObservationIgnored private let bridge: PlatformBridge
-    @ObservationIgnored private var isActive = true
+    @ObservationIgnored private(set) var isActive = true
 
     public var preferences: Preferences {
         didSet {
@@ -214,6 +214,7 @@ public final class AppModel {
         sessions.forEach { $0.wake() }
         tunnels.wake()
         sync.start()
+        sync.returned()
         monitors.start()
         updateVisibility()
     }

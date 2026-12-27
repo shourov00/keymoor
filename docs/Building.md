@@ -9,7 +9,7 @@
 | `apple/App`, `apple/Widgets`, `apple/Files` | The screens of the Mac, iPad and iPhone app, and everything that talks to Apple's systems |
 | `apple/Packages/AppLogic` | How the app behaves, without screens, so it can be tested alone |
 | `design/` | Colours and sizes of all versions. `node design/build.mjs` writes them into the web version and the app |
-| `services/firebase` | The Firestore rules that let only one account in |
+| `services/firebase` | The Firestore rules: `firestore.rules` lets only one account in, `everyone.rules` gives everybody a place of their own |
 | `scripts/` | Building, testing and releasing |
 
 ## The app
@@ -85,14 +85,35 @@ On a Mac, a few tests fail because they need Linux or a newer `bash` than the Ma
 
 The workflows in `.github` do not run by themselves. Start them by hand under Actions.
 
+## Your Firebase project in the apps
+
+The source holds nobody's project, so an app that you build asks for one. To build yours in:
+
+| You want | Do this |
+|---|---|
+| Your own Mac, iPad or iPhone app | Fill in `apple/Config/Local.xcconfig`, as shown under [The app](#the-app) |
+| Your own web version | Copy `web/.env.example` to `web/.env.local` |
+| Downloads for many people, on every system | Copy `.env.example` to `.env`; the `scripts/release-*.sh` read it |
+
+Git ignores all three files. For downloads that many people sign in to:
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project and a Firestore database in production mode. Under Authentication, switch on Google and add `localhost` to the authorized domains: the Windows, Linux and Android apps sign in from there.
+2. Under Firestore, Rules, publish `services/firebase/everyone.rules`. Without these rules, others either cannot sync at all or could reach the data of everybody. `cargo test -p core-ffi --test firebase` tries these rules with several accounts.
+3. In the project settings, add a web app and an Apple app with the bundle ID `com.kodescape.keymoor`, or your own.
+4. Copy the values into `.env` and run the release scripts. They say which project they build in.
+
+The project ID, `apiKey` and client ID can be read out of every app, as in any app that uses Firebase. They only say which project is meant; the rules and the encryption protect the data. Never put a service account, a password or any other private key into an app.
+
+Everybody shares the project's [free allowance](https://firebase.google.com/docs/firestore/quotas) of 50,000 reads a day. The apps therefore look for news every two minutes while in use and every half hour otherwise, and leave out session logs. Watch the usage in the console.
+
 ## Making a release
 
 1. Set `MARKETING_VERSION` in `apple/Config/Product.xcconfig`, raise `CURRENT_PROJECT_VERSION`, and write down the changes in `CHANGELOG.md`.
 2. Run `python3 scripts/licenses.py` if dependencies changed.
-3. Raise `version` in `desktop/Cargo.toml` and `android/native/Cargo.toml` too. Run `scripts/build-core.sh all`, `scripts/build-hub.sh` and `npm run core` in `web/`, then `scripts/release-mac.sh`, `-ios.sh`, `-windows.sh`, `-linux.sh` and `-android.sh`. Each stops if something of yours, such as your home folder or team, got into a file.
+3. Raise `version` in `desktop/Cargo.toml` and `android/native/Cargo.toml` too. Run `scripts/build-core.sh all`, `scripts/build-hub.sh` and `npm run core` in `web/`, then `scripts/release-mac.sh`, `-ios.sh`, `-windows.sh`, `-linux.sh` and `-android.sh`. Each builds in the Firebase project of `.env`, and stops if anything else of yours, such as your home folder or team, got into a file.
 4. Tag the commit and upload what is in `build/release`:
 
    ```sh
-   git tag v0.11.0 && git push origin v0.11.0
-   gh release create v0.11.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.11.0" --notes-file build/release/notes.md
+   git tag v0.12.0 && git push origin v0.12.0
+   gh release create v0.12.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.12.0" --notes-file build/release/notes.md
    ```

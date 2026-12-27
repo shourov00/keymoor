@@ -14,12 +14,13 @@ use std::time::Duration;
 
 pub const PROJECT: &str = "demo-moor";
 const RULES: &str = include_str!("../../../../../services/firebase/firestore.rules");
+const EVERYONE: &str = include_str!("../../../../../services/firebase/everyone.rules");
 
 pub struct Google {
     emulator: Child,
     pub endpoints: core_ffi::Endpoints,
     pub database: String,
-    /// Refresh tokens that no longer work.
+    /// Refresh tokens that no longer work, and accounts that were deleted.
     pub ended: Arc<Mutex<Vec<String>>>,
     rt: tokio::runtime::Runtime,
     _dir: tempfile::TempDir,
@@ -48,12 +49,20 @@ async fn sign_in(Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
     let time = next_time();
     (StatusCode::OK, Json(json!({ "localId": who, "email": format!("{who}@example.com"), "idToken": token(&who, time), "refreshToken": format!("refresh-{who}-{time}"), "expiresIn": "3600" })))
 }
+async fn delete(State(ended): Ended, Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
+    let claims: Value = serde_json::from_slice(&B64.decode(body["idToken"].as_str().unwrap().split('.').nth(1).unwrap()).unwrap()).unwrap();
+    ended.lock().unwrap().push(claims["sub"].as_str().unwrap().into());
+    (StatusCode::OK, Json(json!({})))
+}
 async fn refresh(State(ended): Ended, Form(f): Form<HashMap<String, String>>) -> (StatusCode, Json<Value>) {
     let t = &f["refresh_token"];
     if ended.lock().unwrap().contains(t) {
         return (StatusCode::BAD_REQUEST, Json(json!({ "error": { "code": 400, "message": "TOKEN_EXPIRED" } })));
     }
     let (who, time) = t.strip_prefix("refresh-").and_then(|t| t.split_once('-')).unwrap();
+    if ended.lock().unwrap().iter().any(|e| e == who) {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": { "code": 400, "message": "USER_NOT_FOUND" } })));
+    }
     (StatusCode::OK, Json(json!({ "id_token": token(who, time.parse().unwrap()), "user_id": who, "refresh_token": t, "expires_in": "3600" })))
 }
 
@@ -70,6 +79,12 @@ fn jar() -> Option<std::path::PathBuf> {
 impl Google {
     /// `owner` is the account the rules allow. Nothing if the emulator is not installed.
     pub fn start(owner: &str) -> Option<Self> {
+        Self::with_rules(&RULES.replace("YOUR-ACCOUNT-ID", owner))
+    }
+    pub fn start_for_everyone() -> Option<Self> {
+        Self::with_rules(EVERYONE)
+    }
+    fn with_rules(text: &str) -> Option<Self> {
         let Some(jar) = jar() else {
             assert!(std::env::var_os("CI").is_none(), "the Firestore emulator is missing");
             eprintln!("skipped: no Firestore emulator (see FIRESTORE_EMULATOR_JAR)");
@@ -77,7 +92,7 @@ impl Google {
         };
         let dir = tempfile::tempdir().unwrap();
         let rules = dir.path().join("firestore.rules");
-        std::fs::write(&rules, RULES.replace("YOUR-ACCOUNT-ID", owner)).unwrap();
+        std::fs::write(&rules, text).unwrap();
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut java = Command::new("java");
         java.arg("-jar").arg(jar).args(["--host", "127.0.0.1", "--port", &port.to_string(), "--rules"]).arg(&rules);
@@ -91,7 +106,7 @@ impl Google {
         }
         let ended = Arc::new(Mutex::new(vec![]));
         let rt = tokio::runtime::Runtime::new().unwrap();
-        let app = Router::new().route("/v1/accounts:signInWithIdp", post(sign_in)).route("/v1/token", post(refresh)).with_state(ended.clone());
+        let app = Router::new().route("/v1/accounts:signInWithIdp", post(sign_in)).route("/v1/token", post(refresh)).route("/v1/accounts:delete", post(delete)).with_state(ended.clone());
         let sign_in = rt.block_on(async {
             let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let url = format!("http://{}", l.local_addr().unwrap());
