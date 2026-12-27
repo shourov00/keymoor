@@ -8,7 +8,7 @@
 An SSH and SFTP client with a dashboard, a monitor and a security check for your servers.
 
 <p>
-  <a href="https://github.com/shourov00/keymoor/releases/latest"><img alt="Version 0.11.0" src="https://img.shields.io/badge/version-0.11.0%20beta-5442DB?style=flat-square"></a>
+  <a href="https://github.com/shourov00/keymoor/releases/latest"><img alt="Version 0.12.0" src="https://img.shields.io/badge/version-0.12.0%20beta-5442DB?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-111214?style=flat-square"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20|%20Windows%20|%20Linux%20|%20Android%20|%20iOS%20|%20web-555555?style=flat-square">
 </p>
@@ -24,19 +24,19 @@ An SSH and SFTP client with a dashboard, a monitor and a security check for your
 
 *A key gives you access. A mooring keeps you secure.* Keymoor puts both in one place: you work on your servers, and you see and fix what makes them unsafe.
 
-Your hosts, keys and snippets live in an encrypted vault on your device. There is no account, no subscription and no usage data. If you want your devices to stay in step, they sync through a Firebase project of your own, and everything in it is encrypted first.
+Your hosts, keys and snippets live in an encrypted vault on your device. There is no subscription and no usage data, and on one device you need no account. If you want your devices to stay in step, sign in with Google: your vault is encrypted on the device first, so we cannot read it. You can also sync through a Firebase project of your own.
 
 ## Download
 
 | System | File | Needs |
 |---|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms/apple-dark.svg"><img src="docs/images/platforms/apple.svg" height="20" align="absmiddle" alt=""></picture>&nbsp;&nbsp;**Mac** | [Keymoor-0.11.0.dmg](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.11.0.dmg) | macOS 26, Apple silicon or Intel |
-| <img src="docs/images/platforms/windows.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Windows** | [Keymoor-0.11.0-Setup.exe](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.11.0-Setup.exe) | Windows 10 or 11, 64-bit |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms/debian-dark.svg"><img src="docs/images/platforms/debian.svg" height="20" align="absmiddle" alt=""></picture>&nbsp;&nbsp;**Debian**<br><img src="docs/images/platforms/ubuntu.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Ubuntu**<br><img src="docs/images/platforms/mint.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Linux&nbsp;Mint**<br><img src="docs/images/platforms/kali.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Kali&nbsp;Linux**<br><img src="docs/images/platforms/raspberry-pi.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Raspberry&nbsp;Pi** | [amd64.deb](https://github.com/shourov00/keymoor/releases/latest/download/keymoor_0.11.0_amd64.deb) · [arm64.deb](https://github.com/shourov00/keymoor/releases/latest/download/keymoor_0.11.0_arm64.deb) | Debian 12, Ubuntu 22.04 or later |
-| <img src="docs/images/platforms/fedora.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Fedora** | [x86_64.rpm](https://github.com/shourov00/keymoor/releases/latest/download/keymoor-0.11.0-1.x86_64.rpm) · [aarch64.rpm](https://github.com/shourov00/keymoor/releases/latest/download/keymoor-0.11.0-1.aarch64.rpm) | A current version |
-| <img src="docs/images/platforms/arch.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Arch&nbsp;Linux**<br><img src="docs/images/platforms/opensuse.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**openSUSE**<br>**Any other Linux** | [x86_64.tar.gz](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.11.0-linux-x86_64.tar.gz) · [aarch64.tar.gz](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.11.0-linux-aarch64.tar.gz) | WebKitGTK 4.1 |
-| <img src="docs/images/platforms/android.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Android** | [Keymoor-0.11.0.apk](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.11.0.apk) | Android 10 or later |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms/apple-dark.svg"><img src="docs/images/platforms/apple.svg" height="20" align="absmiddle" alt=""></picture>&nbsp;&nbsp;**iPhone&nbsp;and&nbsp;iPad** | [Keymoor-0.11.0.ipa](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.11.0.ipa) | iOS or iPadOS 26, a free Apple ID and a computer |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms/apple-dark.svg"><img src="docs/images/platforms/apple.svg" height="20" align="absmiddle" alt=""></picture>&nbsp;&nbsp;**Mac** | [Keymoor-0.12.0.dmg](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.12.0.dmg) | macOS 26, Apple silicon or Intel |
+| <img src="docs/images/platforms/windows.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Windows** | [Keymoor-0.12.0-Setup.exe](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.12.0-Setup.exe) | Windows 10 or 11, 64-bit |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms/debian-dark.svg"><img src="docs/images/platforms/debian.svg" height="20" align="absmiddle" alt=""></picture>&nbsp;&nbsp;**Debian**<br><img src="docs/images/platforms/ubuntu.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Ubuntu**<br><img src="docs/images/platforms/mint.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Linux&nbsp;Mint**<br><img src="docs/images/platforms/kali.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Kali&nbsp;Linux**<br><img src="docs/images/platforms/raspberry-pi.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Raspberry&nbsp;Pi** | [amd64.deb](https://github.com/shourov00/keymoor/releases/latest/download/keymoor_0.12.0_amd64.deb) · [arm64.deb](https://github.com/shourov00/keymoor/releases/latest/download/keymoor_0.12.0_arm64.deb) | Debian 12, Ubuntu 22.04 or later |
+| <img src="docs/images/platforms/fedora.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Fedora** | [x86_64.rpm](https://github.com/shourov00/keymoor/releases/latest/download/keymoor-0.12.0-1.x86_64.rpm) · [aarch64.rpm](https://github.com/shourov00/keymoor/releases/latest/download/keymoor-0.12.0-1.aarch64.rpm) | A current version |
+| <img src="docs/images/platforms/arch.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Arch&nbsp;Linux**<br><img src="docs/images/platforms/opensuse.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**openSUSE**<br>**Any other Linux** | [x86_64.tar.gz](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.12.0-linux-x86_64.tar.gz) · [aarch64.tar.gz](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.12.0-linux-aarch64.tar.gz) | WebKitGTK 4.1 |
+| <img src="docs/images/platforms/android.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Android** | [Keymoor-0.12.0.apk](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.12.0.apk) | Android 10 or later |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/platforms/apple-dark.svg"><img src="docs/images/platforms/apple.svg" height="20" align="absmiddle" alt=""></picture>&nbsp;&nbsp;**iPhone&nbsp;and&nbsp;iPad** | [Keymoor-0.12.0.ipa](https://github.com/shourov00/keymoor/releases/latest/download/Keymoor-0.12.0.ipa) | iOS or iPadOS 26, a free Apple ID and a computer |
 | <img src="docs/images/platforms/browser.svg" height="20" align="absmiddle" alt="">&nbsp;&nbsp;**Browser** | [Run the hub](docs/Web-and-monitor.md) | A computer or server of yours |
 
 On Linux it was tried on Debian 13 and Ubuntu 24.04. The others use the same kind of package; [tell us](https://github.com/shourov00/keymoor/issues) if one does not work.
@@ -49,8 +49,8 @@ None of the files carries a paid signature, so most systems ask once whether you
 
 - **Mac:** drag the app into Applications and open it. Press **Done**, then **System Settings > Privacy & Security > Open Anyway**.
 - **Windows:** run the setup. On the blue screen press **More info**, then **Run anyway**. It needs no administrator.
-- **Debian, Ubuntu:** `sudo apt install ./keymoor_0.11.0_amd64.deb`
-- **Fedora:** `sudo dnf install ./keymoor-0.11.0-1.x86_64.rpm`
+- **Debian, Ubuntu:** `sudo apt install ./keymoor_0.12.0_amd64.deb`
+- **Fedora:** `sudo dnf install ./keymoor-0.12.0-1.x86_64.rpm`
 - **Any other Linux:** unpack the archive and run `sh install.sh` in it. It needs no root.
 - **Android:** open the APK and allow your browser or file manager to install apps.
 - **iPhone and iPad:** sign the file with your own Apple ID, with AltStore, SideStore or Sideloadly. The free ID has to renew it every 7 days.
@@ -243,13 +243,13 @@ Moving in takes a minute, and so does moving out. Choose files, a folder or a ZI
 
 <img src="docs/images/sync.png" alt="Sync settings: what is synced, who can open the vault, and the devices">
 
-Hosts, groups, keys, snippets, themes and settings on all your devices, through a Firebase project of your own. The free plan is enough, and Google cannot read what is in it.
+Hosts, groups, keys, snippets, themes and settings on all your devices. Everything is encrypted before it leaves the device, so neither we nor Google can read it.
 
-- Sign in with Google; the app leads you through the setup once
-- Decide whether passwords and private keys sync, and whether session logs do
+- In the downloads, sign in with Google and you are done. Or use a Firebase project of your own, on its free plan
+- Decide whether passwords and private keys sync, and with your own project whether session logs do
 - Let in a new device with a code from one you have, with the recovery key, or with a passphrase
 - See every device, when it was last active and when it signed in; shut one out, and have its vault erased
-- Stop at any time and keep everything here, or delete it all from Firebase
+- Stop at any time and keep everything here, or delete your account and all that was synced
 
 [Setting it up](docs/Sync.md)
 
@@ -260,7 +260,7 @@ Hosts, groups, keys, snippets, themes and settings on all your devices, through 
 - A new host key is shown to you, and a changed one stops the connection
 - A check for reused, weak and unused passwords and keys, Telnet, old algorithms and agent forwarding, and for passwords that leaked. Only five characters of a password's hash leave the device for that
 - An encrypted backup file
-- No account with us, no usage data, no crash reports
+- No account unless you sync, no usage data, no crash reports
 
 ### Make it yours
 
@@ -307,7 +307,7 @@ The Mac, iPhone and iPad apps are written in SwiftUI. The Windows, Linux and And
 | [Web version and monitor](docs/Web-and-monitor.md) | Running the hub, on your computer or a server |
 | [Private access](docs/Private-access.md) | Reaching machines at home through your own server |
 | [Import and export](docs/Import-and-export.md) | What is read from which app, and every export format |
-| [Sync](docs/Sync.md) | Your own Firebase project or iCloud |
+| [Sync](docs/Sync.md) | Signing in, your own Firebase project, or iCloud |
 | [Privacy and security](docs/Privacy-and-security.md) | What is encrypted, what leaves your device |
 | [Building](docs/Building.md) | Source layout, building, tests, releases |
 | [Changelog](CHANGELOG.md) | What changed in each version |

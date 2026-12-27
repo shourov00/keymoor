@@ -44,6 +44,14 @@ pub(crate) struct State {
     session: Mutex<Option<String>>,
     shown: AtomicI64,
     watched: AtomicI64,
+    quiet: Mutex<Quiet>,
+}
+/// Firestore bills every record that a round reads, so looking back ends once nothing older can turn up.
+#[derive(Default)]
+struct Quiet {
+    cursor: String,
+    since: i64,
+    settled: bool,
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 #[serde(default)]
@@ -127,6 +135,7 @@ impl Core {
     pub fn forget_firebase_timers(&self) {
         self.firebase.shown.store(0, Ordering::Relaxed);
         self.firebase.watched.store(0, Ordering::Relaxed);
+        self.firebase.quiet.lock().since = 0;
     }
     #[doc(hidden)]
     pub fn use_firebase_endpoints(&self, e: Endpoints) {
@@ -151,11 +160,20 @@ impl Core {
 
     async fn pull_from_firebase(&self, db: &Firestore) -> Result<()> {
         let since = self.store.cursor(PERSONAL)?.and_then(|c| String::from_utf8(c).ok());
-        let mut after = since.map(|at| (web_clients::earlier(&at, LOOK_BACK), None));
+        let mut settles = None;
+        let mut after = since.map(|at| {
+            let mut quiet = self.firebase.quiet.lock();
+            if quiet.cursor != at {
+                *quiet = Quiet { cursor: at.clone(), since: now(), settled: false };
+            }
+            let from = if quiet.settled { web_clients::just_after(&at) } else { web_clients::earlier(&at, LOOK_BACK) };
+            settles = (now() - quiet.since > LOOK_BACK).then_some(at);
+            (from, None)
+        });
         loop {
             let page = db.changes(after.as_ref().map(|(at, id): &(String, Option<String>)| (at.as_str(), id.as_deref())), PAGE).await?;
             let more = page.len() == PAGE as usize;
-            let Some(last) = page.last() else { return Ok(()) };
+            let Some(last) = page.last() else { break };
             let at = last.at.clone();
             after = Some((at.clone(), Some(last.id.clone())));
             self.take_from_firebase(page)?;
@@ -164,9 +182,14 @@ impl Core {
                 self.store.set_cursor(PERSONAL, Some(at.as_bytes()))?;
             }
             if !more {
-                return Ok(());
+                break;
             }
         }
+        if let Some(at) = settles {
+            let mut quiet = self.firebase.quiet.lock();
+            quiet.settled = quiet.cursor == at;
+        }
+        Ok(())
     }
     fn take_from_firebase(&self, mut page: Vec<StoredRecord>) -> Result<()> {
         // The keyring explains the rest.
@@ -236,6 +259,11 @@ impl Core {
         fail("Your data was deleted from Firebase, so syncing is off. Everything is still on this device")
     }
 
+    fn account_was_deleted<T>(&self) -> Result<T> {
+        self.sign_out_of_firebase()?;
+        self.firebase_was_emptied()
+    }
+
     /// Makes sure this sign-in is on the list, because the rules only let in those that are.
     async fn show_session(&self, db: &Firestore) -> Result<Option<String>> {
         let listed = self.firebase.session.lock().clone();
@@ -253,6 +281,9 @@ impl Core {
         };
         if let Some(s) = there.as_ref().filter(|s| s.ended.is_some()) {
             return Err(self.ended_elsewhere(db, s).await);
+        }
+        if listed.is_some() && there.is_none() {
+            return self.account_was_deleted();
         }
         let me = SessionInfo { device: self.store.device_id(), about: self.firebase.about.lock().clone() };
         db.show_session(&id, &serde_json::to_vec(&me).unwrap_or_default(), there.is_none()).await?;
@@ -297,10 +328,11 @@ impl Core {
         if r.is_ok() || !db.was_refused() {
             return r;
         }
-        *self.firebase.session.lock() = None;
+        let listed = self.firebase.session.lock().take().is_some();
         let id = db.session_id().await?;
         match db.session(&id).await {
             Ok(Some(s)) if s.ended.is_some() => Err(self.ended_elsewhere(db, &s).await),
+            Ok(None) if listed => self.account_was_deleted(),
             _ => r,
         }
     }
@@ -610,6 +642,29 @@ impl Core {
             self.firestore()?.erase().await?;
             self.store.reset_sync(PERSONAL)?;
             self.stop_firebase_sync()
+        })
+        .await
+    }
+    /// Also deletes the list of devices and the account itself, shortly after a sign-in. Not for a project of the
+    /// user's own: its rules name the account, and the next sign-in would get another one.
+    pub async fn delete_firebase_account(self: Arc<Self>) -> Result<()> {
+        run(async move {
+            let db = self.firestore()?;
+            let r = async {
+                let mine = self.show_session(&db).await?;
+                db.erase().await?;
+                self.store.reset_sync(PERSONAL)?;
+                self.stop_firebase_sync()?;
+                // The account goes before the list: an ended sign-in could list itself again otherwise.
+                db.delete_account().await?;
+                match mine {
+                    Some(id) => Ok(db.erase_sessions(&id).await?),
+                    None => Ok(()),
+                }
+            }
+            .await;
+            self.unless_ended(&db, r).await?;
+            self.sign_out_of_firebase()
         })
         .await
     }

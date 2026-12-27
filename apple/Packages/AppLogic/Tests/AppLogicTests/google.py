@@ -19,6 +19,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             who = urllib.parse.parse_qs(json.loads(body)["postBody"])["id_token"][0]
             at = next(times)
             answer = {"localId": who, "email": who + "@example.com", "idToken": token(who, at), "refreshToken": f"refresh-{who}-{at}", "expiresIn": "3600"}
+        elif "accounts:delete" in self.path:
+            json.loads(body)["idToken"]
+            answer = {}
         else:
             given = urllib.parse.parse_qs(body)["refresh_token"][0]
             _, who, at = given.split("-")

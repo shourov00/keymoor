@@ -9,8 +9,7 @@ out=build/release
 image="$out/Keymoor-$version.dmg"
 rm -rf "$out/disk" "$image" && mkdir -p "$out/disk"
 (cd apple && xcodegen --quiet)
-xcodebuild -skipPackagePluginValidation -project apple/App.xcodeproj -scheme "App (download)" -configuration Download \
-  -destination "generic/platform=macOS" -derivedDataPath build/derived-download ONLY_ACTIVE_ARCH=NO build >"$out/build.log" 2>&1 \
+build_apple "generic/platform=macOS" build/derived-download ONLY_ACTIVE_ARCH=NO >"$out/build.log" 2>&1 \
   || { grep -E "error:" "$out/build.log" | sort -u | head -20; exit 1; }
 app="$out/disk/Keymoor.app"
 ditto "build/derived-download/Build/Products/Download/Keymoor.app" "$app"

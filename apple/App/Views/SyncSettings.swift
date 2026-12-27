@@ -32,7 +32,7 @@ struct SyncSettings: View {
             if v.state == .locked { UnlockSection(vault: v) } else {
                 Section {
                     Toggle("Passwords and private keys too", isOn: Binding { v.syncCredentials } set: { set(v, credentials: $0, logs: v.syncLogs) })
-                    Toggle("Session logs too", isOn: Binding { v.syncLogs } set: { set(v, credentials: v.syncCredentials, logs: $0) })
+                    if !app.sync.isShared || v.syncLogs { Toggle("Session logs too", isOn: Binding { v.syncLogs } set: { set(v, credentials: v.syncCredentials, logs: $0) }) }
                 }
                 AccessSection(vault: v)
             }

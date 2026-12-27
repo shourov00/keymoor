@@ -1,7 +1,7 @@
 // The Google sign-in window. Google's code runs only while signing in; the core keeps the result.
 import { CoreError } from "../core/client";
 import { hub } from "../core/hub";
-import { shellApp } from "../product";
+import { isShared, shellApp } from "../product";
 import { confirm, overlay } from "./core";
 import type { SyncStatus } from "../core/types";
 
@@ -13,10 +13,12 @@ export interface GoogleAccount { uid: string; email: string; token: string }
 
 const reasons: Record<string, string> = {
   "auth/popup-blocked": "The browser blocked Google’s window. Allow pop-ups for this page and try again.",
+  "auth/network-request-failed": "Google cannot be reached.",
+};
+const ownReasons: Record<string, string> = {
   "auth/unauthorized-domain": `Add ${location.hostname} in the Firebase console under Authentication, Settings, Authorized domains.`,
   "auth/operation-not-allowed": "Switch on Google in the Firebase console under Authentication, Sign-in method.",
   "auth/configuration-not-found": "Switch on Google in the Firebase console under Authentication, Sign-in method.",
-  "auth/network-request-failed": "Google cannot be reached.",
 };
 type Project = NonNullable<SyncStatus["project"]>;
 type Answer = { account: GoogleAccount } | { error: string };
@@ -69,7 +71,8 @@ export async function signInWithGoogle(project: Project, here = false): Promise<
   } catch (e) {
     const code = (e as { code?: string }).code ?? "";
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") throw new CoreError("cancelled", "cancelled");
-    throw new CoreError("failed", reasons[code] ?? `Google sign-in did not work (${code || (e as Error).message}).`);
+    const known = reasons[code] ?? (isShared(project.project_id) ? undefined : ownReasons[code]);
+    throw new CoreError("failed", known ?? `Google sign-in did not work (${code || (e as Error).message}).`);
   } finally {
     void deleteApp(app);
   }

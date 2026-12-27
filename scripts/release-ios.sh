@@ -9,8 +9,7 @@ out=build/ios
 ipa="$PWD/build/release/Keymoor-$version.ipa"
 rm -rf "$out/Payload" "$ipa" && mkdir -p "$out/Payload" build/release
 (cd apple && xcodegen --quiet)
-xcodebuild -skipPackagePluginValidation -project apple/App.xcodeproj -scheme "App (download)" -configuration Download \
-  -destination "generic/platform=iOS" -derivedDataPath build/derived-ios CODE_SIGNING_ALLOWED=NO build >"$out/build.log" 2>&1 \
+build_apple "generic/platform=iOS" build/derived-ios CODE_SIGNING_ALLOWED=NO >"$out/build.log" 2>&1 \
   || { grep -E "error:" "$out/build.log" | sort -u | head -20; exit 1; }
 app="$out/Payload/Keymoor.app"
 ditto "build/derived-ios/Build/Products/Download-iphoneos/Keymoor.app" "$app"

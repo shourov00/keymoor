@@ -71,6 +71,7 @@ final class Launcher {
                 server: isDemo ? nil : Product.server, hasLocalTerminal: local, localStart: start)
             setup.hubProgram = { p in Bundle.main.url(forResource: "hub-\(p)", withExtension: "gz").flatMap { try? Data(contentsOf: $0) } }
             let app = try AppModel(setup)
+            app.sync.sharedProject = Product.sharedProject
             #if os(macOS) && DIRECT
             // The path changes with every login, so it is looked up again at every start.
             let agent = try app.core.localPreference(name: "use_system_agent") != "off" ? ProcessInfo.processInfo.environment["SSH_AUTH_SOCK"] : nil

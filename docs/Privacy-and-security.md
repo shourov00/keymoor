@@ -5,13 +5,16 @@
 | What | Where to | When |
 |---|---|---|
 | SSH, SFTP, Mosh, Telnet | The server you chose | When you connect |
-| The encrypted vault | Your Firebase project or your iCloud | Only if you switch on sync |
+| The encrypted vault, your email address, the names of your devices | Our Firebase project at Google, or your own | Only if you sign in to sync |
+| The encrypted vault | Your iCloud | Only if you switch on iCloud sync, in a build of your own |
 | Addresses to check, tokens for messages | Your own hub | Only if you use the monitor |
 | Your question, and the output you want explained | Anthropic or OpenAI, with your own API key | Only when you use the assistant |
 | The access key of a cloud account | AWS, DigitalOcean or Azure | Only when you fetch hosts from it |
 | Five characters of a password's hash | haveibeenpwned.com | Only when you ask for the leak check |
 
-There is no usage data, no crash report and no server of ours in between.
+There is no usage data and no crash report. We run nothing else than that Firebase project, and without sync the app never contacts it.
+
+We use your email address only to tell accounts apart, and give nothing to anybody. **Delete My Account** in the sync settings deletes the vault, the list of devices and the account. [More about sync](Sync.md)
 
 ## The vault
 

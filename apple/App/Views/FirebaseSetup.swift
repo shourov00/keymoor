@@ -4,6 +4,7 @@ import SwiftUI
 /// Only for a project of the user's own, or when the database is not ready: otherwise signing in is all it takes.
 struct FirebaseSetup: View {
     var problem = ""
+    var own = false
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var config = ""
@@ -16,12 +17,12 @@ struct FirebaseSetup: View {
     var body: some View {
         Panel(title: "Sync with Google", height: 620) {
             GroupedForm {
-                if !asked { ProgressView() } else if status == nil || !hasClient || other { project } else if status?.uid.isEmpty != false { signIn } else { rules }
+                if !asked { ProgressView() } else if status == nil || !hasClient || other { project } else if status?.uid.isEmpty != false || app.sync.isShared { signIn } else { rules }
             }
         }
         .task {
             do { try await SignIn.shared.findProject(app) } catch { app.report(error) }
-            asked = true
+            (asked, other) = (true, own)
         }
     }
     private var console: String { "https://console.firebase.google.com/project/\(status?.project.projectId ?? "_")" }
@@ -40,6 +41,9 @@ struct FirebaseSetup: View {
                     app.attempt { try app.sync.setFirebaseProject(plist: try r.get().contents()); other = false }
                 }
         }
+        if let id = Product.sharedProject, let config = Product.firebaseConfig, status?.project.projectId != id {
+            Section { Button("Use \(Product.name)’s Storage Instead") { app.attempt { try app.sync.setFirebaseProject(config); app.sync.googleClient = nil; other = false } } }
+        }
         Section("Without the File") {
             if status == nil || other { FormField("firebaseConfig", text: $config, prompt: Text("apiKey: \"…\", projectId: \"…\""), axis: .vertical).lineLimit(3...8).font(.callout.monospaced()).plainTyping() }
             FormField("Google client ID", text: $client, prompt: Text("….apps.googleusercontent.com")).plainTyping()
@@ -55,14 +59,15 @@ struct FirebaseSetup: View {
     }
     @ViewBuilder private var signIn: some View {
         Section {
+            if !problem.isEmpty { Label(problem.prefix(1).uppercased() + problem.dropFirst() + ".", systemImage: "exclamationmark.triangle").foregroundStyle(Look.warn) }
             Text("Sign in with the Google account that your vault should belong to. Use the same one on all your devices.")
-            LabeledContent("Project", value: status?.project.projectId ?? "")
+            if app.sync.isShared { SharedHint() } else { LabeledContent("Project", value: status?.project.projectId ?? "") }
             GoogleButton {
                 try await SignIn.shared.sync(app)
                 dismiss()
             }
             .frame(maxWidth: .infinity).padding(.vertical, 6)
-            Button("Another Project") { other = true }
+            Button(app.sync.isShared ? "Use My Own Firebase Project" : "Another Project") { other = true }
         }
     }
     @ViewBuilder private var rules: some View {
@@ -78,6 +83,12 @@ struct FirebaseSetup: View {
         Section { WorkButton("Try Again") { try await SignIn.shared.sync(app); dismiss() }.buttonStyle(.primary); Button("Another Project") { other = true } }
     }
     private func step(_ n: Int, _ text: LocalizedStringKey) -> some View { HStack(alignment: .firstTextBaseline, spacing: 10) { Text("\(n).").monospacedDigit().foregroundStyle(Look.textFaint); Text(text) } }
+}
+
+private struct SharedHint: View {
+    var body: some View {
+        Hint("Your vault is encrypted on this device first and then kept in \(Product.name)’s Google Firebase database. Nobody else can open it, neither \(Product.name) nor Google. They do see your email address, when you sync, how much, and the names of your devices. You can delete all of it at any time.")
+    }
 }
 
 /// Google asks for its own colours and its mark on this button, whatever the app looks like.
@@ -116,6 +127,7 @@ private struct GoogleStyle: ButtonStyle {
 struct GoogleOffer: View {
     @Environment(AppModel.self) private var app
     @State private var setsUp = false
+    @State private var own = false
     @State private var problem = ""
     var body: some View {
         VStack(spacing: 16) {
@@ -126,13 +138,17 @@ struct GoogleOffer: View {
             }
             .multilineTextAlignment(.center)
             GoogleButton(title: app.sync.firebase?.uid.isEmpty == false ? "Sync with Google" : "Sign in with Google", work: signIn).accessibilityIdentifier("google")
+            if Product.sharedProject != nil, app.sync.firebase == nil || app.sync.isShared {
+                SharedHint().multilineTextAlignment(.center).frame(maxWidth: 400)
+                Button("Use My Own Firebase Project") { (problem, own, setsUp) = ("", true, true) }.buttonStyle(.borderless).font(.callout)
+            }
         }
         .frame(maxWidth: .infinity).padding(.vertical, 18)
-        .sheet(isPresented: $setsUp) { FirebaseSetup(problem: problem) }
+        .sheet(isPresented: $setsUp) { FirebaseSetup(problem: problem, own: own) }
     }
     private func signIn() async throws {
         try await SignIn.shared.findProject(app)
-        problem = ""
+        (problem, own) = ("", false)
         guard SignIn.client(for: app.sync) != nil else { return setsUp = true }
         do { try await SignIn.shared.sync(app) } catch CoreError.Failed(let message) where app.sync.firebase?.uid.isEmpty == false {
             // Signed in, but the database is not ready.
@@ -148,14 +164,28 @@ struct FirebaseSection: View {
     @State private var stops = false
     @State private var erases = false
     var body: some View {
-        Section("Firebase") {
-            LabeledContent("Account", value: status.email.isEmpty ? status.uid : status.email)
-            LabeledContent("Project", value: status.project.projectId)
+        Section(app.sync.isShared ? "Account" : "Firebase") {
+            LabeledContent(app.sync.isShared ? "Google Account" : "Account", value: status.email.isEmpty ? status.uid : status.email)
+            if !app.sync.isShared { LabeledContent("Project", value: status.project.projectId) }
             Button("Sign Out…") { stops = true }
-                .confirmationDialog("Stop syncing here?", isPresented: $stops, titleVisibility: .visible) { Button("Sign Out", role: .destructive) { app.attempt { try await app.sync.signOutOfFirebase() } } } message: { Text("Your vault stays on this device and in Firebase. To sync again, sign in again.") }
-            Button("Delete My Data from Firebase…", role: .destructive) { erases = true }
-                .confirmationDialog("Delete your vault from Firebase?", isPresented: $erases, titleVisibility: .visible) { Button("Delete from Firebase", role: .destructive) { app.attempt { try await app.sync.eraseFirebase(); app.report("Deleted from Firebase") } } } message: { Text("Syncing stops on all your devices. What is stored on each device stays there.") }
+                .confirmationDialog("Stop syncing here?", isPresented: $stops, titleVisibility: .visible) { Button("Sign Out", role: .destructive) { app.attempt { try await app.sync.signOutOfFirebase() } } } message: { Text("Your vault stays on this device and in \(app.sync.isShared ? "\(Product.name)’s storage" : "Firebase"). To sync again, sign in again.") }
+            if app.sync.isShared { deleteAccount } else { deleteData }
         }
+    }
+    private var deleteAccount: some View {
+        Button("Delete My Account…", role: .destructive) { erases = true }
+            .confirmationDialog("Delete your account?", isPresented: $erases, titleVisibility: .visible) {
+                Button("Sign In and Delete", role: .destructive) {
+                    app.attempt {
+                        try await SignIn.shared.deleteAccount(app.sync)
+                        app.report("Your account and everything in it are deleted")
+                    }
+                }
+            } message: { Text("This deletes your vault, your list of devices and your account from \(Product.name)’s storage. Syncing stops on all your devices. What is stored on each device stays there. Sign in with Google once more to confirm.") }
+    }
+    private var deleteData: some View {
+        Button("Delete My Data from Firebase…", role: .destructive) { erases = true }
+                .confirmationDialog("Delete your vault from Firebase?", isPresented: $erases, titleVisibility: .visible) { Button("Delete from Firebase", role: .destructive) { app.attempt { try await app.sync.eraseFirebase(); app.report("Deleted from Firebase") } } } message: { Text("Syncing stops on all your devices. What is stored on each device stays there.") }
     }
 }
 

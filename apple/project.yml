@@ -21,6 +21,7 @@ settings:
   configs:
     Free: { ICLOUD_CONTAINER: "" }
     # The Mac app on the releases page. Nothing in it belongs to an Apple ID, and nothing of Local.xcconfig may get in.
+    # scripts/release-common.sh gives the Firebase project of .env instead.
     Download:
       APP_BUNDLE_ID: com.kodescape.keymoor
       DEVELOPMENT_TEAM: ""
@@ -30,6 +31,7 @@ settings:
       ACCOUNT_SERVER: ""
       FIREBASE_PROJECT: ""
       FIREBASE_KEY: ""
+      FIREBASE_SHARED: ""
       GOOGLE_CLIENT_ID: ""
       GOOGLE_URL_SCHEME: ""
 targets:
