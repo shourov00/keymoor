@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.14.0 (29 December 2026)
+
+**Monitoring several servers now works in every app.** Version 0.13.0 brought it to Mac, iPhone and iPad only. Now Windows, Linux and Android have it too: put a monitor on each server with **Add server…** on the Monitor page, and switch between them at the top. A dot shows how each one is doing, and the mark in the sidebar counts what is down on all of them. [How it works](docs/Web-and-monitor.md#from-the-app-without-a-name).
+
+Fixed on Windows, Linux and Android:
+
+- **Disconnect this device** did nothing for a long time if the server did not answer. It now works at once.
+- If the server was already down when the app started, there was no way to reach **Disconnect this device**. Now there is.
+- **Remove from the server** showed nothing while it worked. It now shows its progress, and says why if it fails.
+
+The Mac, iPhone and iPad apps have no changes except the version number. In the browser nothing new is shown: a page there comes from one hub, and shows that one.
+
+Still a beta, for Mac, Windows, Linux, Android, iPhone, iPad and the browser.
+
+| System | File |
+|---|---|
+| Mac, macOS 26 or later | `Keymoor-0.14.0.dmg` |
+| Windows 10 and 11, 64-bit | `Keymoor-0.14.0-Setup.exe` |
+| Debian, Ubuntu, Mint | `keymoor_0.14.0_amd64.deb`, or `arm64` |
+| Fedora | `keymoor-0.14.0-1.x86_64.rpm`, or `aarch64` |
+| Any other Linux | `Keymoor-0.14.0-linux-x86_64.tar.gz`, or `aarch64` |
+| Android 10 or later | `Keymoor-0.14.0.apk` |
+| iPhone and iPad, version 26 or later | `Keymoor-0.14.0.ipa`, which you sign with your own Apple ID |
+
+**To install:** none of the files has a paid signature, so most systems warn once. [The install guide](docs/Install.md) says what to press.
+
+**To update from 0.13.0 or 0.12.0:** install the new file over the old one. Your vault and the hub you use now stay. On a Mac, macOS may ask whether the new version may use the key in your Keychain: choose **Always Allow**.
+
+Known limits:
+
+- On Windows, Linux and Android, several servers were tested with automatic tests in a browser that stands in for the app, with two throwaway Linux servers. They were not tried in the finished apps, so [tell us](https://github.com/shourov00/keymoor/issues) if something is wrong.
+- Every hub has its own monitors and its own ways to tell people. A hub cannot report that its own server is down.
+- Signing in with a real Google account was tried on a Mac only. On the other systems it was tested with a stand-in for Google.
+- Everybody shares one free Firebase allowance. If it is used up, syncing pauses until the next day, and the app goes on working on each device.
+- Session logs do not sync through the shared project.
+- iPhone, iPad and Android were tried in simulators only. The Windows app was tried with Wine only, without seeing its window. The Fedora package has only been built.
+- The Mac, iPhone and iPad files cannot sync through iCloud and have no widgets. Both need Apple's paid signature.
+- Nobody outside the project has reviewed the encryption.
+
 ## 0.13.0 (29 December 2026)
 
 New on Mac, iPhone and iPad: **monitor several servers**. Until now the app could show one hub, and a hub only measures the server it runs on. Now you can put one on each server with **Add Server…** on the Monitor page, and switch between them at the top. A dot shows how each one is doing. [How it works](docs/Web-and-monitor.md#from-the-app-without-a-name).

@@ -114,6 +114,6 @@ Everybody shares the project's [free allowance](https://firebase.google.com/docs
 4. Tag the commit and upload what is in `build/release`:
 
    ```sh
-   git tag v0.13.0 && git push origin v0.13.0
-   gh release create v0.13.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.13.0" --notes-file build/release/notes.md
+   git tag v0.14.0 && git push origin v0.14.0
+   gh release create v0.14.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.14.0" --notes-file build/release/notes.md
    ```
