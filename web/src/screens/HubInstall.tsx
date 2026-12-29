@@ -1,26 +1,24 @@
-import { CircleAlert, Ellipsis, Eye, Lock, Package, Server as ServerIcon, Trash2, Undo2, Unplug, type LucideIcon } from "lucide-react";
+import { CircleAlert, Ellipsis, Eye, Lock, Package, Plus, Server as ServerIcon, Trash2, Undo2, Unplug, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { attempt, closeDialog, confirm, find, openDialog, openMenu, report, title, toast } from "../app/core";
-import { monitors, refreshChannels, refreshMonitors } from "../app/monitors";
-import { hasUpdate, install, join, leave, look, remote, serverName, uninstall, type Step } from "../app/remote";
+import { attempt, closeDialog, confirm, find, openDialog, openMenu, title, toast } from "../app/core";
+import { monitors, refreshMonitors, seen, seenAt } from "../app/monitors";
+import { hasUpdate, install, join, leave, look, remote, serverName, uninstall, waitsNow, type Remote, type Step } from "../app/remote";
 import { useStore } from "../app/store";
 import type { CoreError } from "../core/client";
 import type { HubOnServer } from "../core/types";
 import { Button, Dialog, IconButton, menuAt, Spinner } from "../ui";
+import { monitorServer, setUpServer, showHub, stateOf } from "./Monitor";
 import { HostPicker } from "./parts";
 
-const again = () => {
-  monitors.set({ list: null, channels: null, address: null, problem: "", open: null });
-  void refreshMonitors();
-  void refreshChannels().catch(report);
-};
-export const chooseServer = () => openDialog(<HostPicker title="Which server?" done={([h]) => h && setTimeout(() => openDialog(<HubInstall host={h} />))} />);
+export const installOn = (host: string) => openDialog(<HubInstall host={host} />);
+export const chooseServer = () => openDialog(<HostPicker title="Which server?" done={([h]) => h && setTimeout(() => installOn(h))} />);
+const addServer = () => openDialog(<HostPicker title="Which server?" done={([h]) => h && setTimeout(() => void monitorServer(h))} />);
 const steps: Record<Exclude<Step, number>, string> = { connecting: "Logging in…", starting: "Starting it…", "signing-in": "Connecting this device…" };
 
 function HubInstall({ host }: { host: string }) {
   const h = find("host", host)!.value;
   const name = title(h);
-  const mine = remote.value.at?.server === host;
+  const mine = remote.value.all.some((r) => r.server === host);
   const [found, setFound] = useState<HubOnServer | null>(null);
   const [problem, setProblem] = useState("");
   const [step, setStep] = useState<Step | null>(null);
@@ -36,7 +34,11 @@ function HubInstall({ host }: { host: string }) {
     try {
       await (joins ? join(host, setStep) : install(host, found!, setStep));
       closeDialog();
-      again();
+      if (!mine) {
+        await refreshMonitors();
+        const { list } = monitors.value;
+        if (list && !list.some((m) => m.kind === "server")) setUpServer(host);
+      }
       toast(joins ? "This device is connected to the monitor" : `The monitor runs on ${name}`, { kind: "ok" });
     } catch (e) {
       fail(e);
@@ -64,34 +66,53 @@ function HubInstall({ host }: { host: string }) {
   );
 }
 
-/** Where the monitor of this app runs. */
+const states = { bad: "Something is down", warn: "Needs a look", ok: "Everything is up", "": "" };
+/** Every monitor this app knows, its own first. */
+export function HubBar() {
+  const { at, all } = useStore(remote, (r) => r);
+  const by = useStore(seen, (s) => s.by);
+  return (
+    <div className="hubbar" role="group" aria-label="Servers with a monitor">
+      {[null, ...all].map((hub: Remote | null) => {
+        const { list, problem } = seenAt(by, hub);
+        const state = problem ? "warn" : stateOf(list ?? []);
+        return <button key={hub?.server ?? ""} type="button" className="chip" aria-pressed={hub === at} title={problem || undefined} onClick={() => void showHub(hub)}><span className={"dot " + state} title={states[state]} />{hub ? serverName(hub) : "This device"}</button>;
+      })}
+      <button type="button" className="chip" onClick={addServer}><Plus size={14} aria-hidden />Add server…</button>
+    </div>
+  );
+}
+
+/** Where the monitor on the screen runs. */
 export function HubPlace() {
-  const { at, waits } = useStore(remote, (r) => r);
+  const at = useStore(remote, (r) => r.at);
+  const waits = useStore(remote, waitsNow);
+  const removing = useStore(remote, (r) => !!r.at && r.removing.includes(r.at.server));
   const [update, setUpdate] = useState(false);
   useEffect(() => {
     let here = true;
     setUpdate(false);
-    if (at && !waits) hasUpdate().then((u) => here && setUpdate(u), () => {});
+    if (at && !waits && !removing) hasUpdate().then((u) => here && setUpdate(u), () => {});
     return () => void (here = false);
-  }, [at, waits]);
-  const remove = async () => {
-    if (!(await confirm({ title: `Remove the monitor from ${serverName()}?`, text: "Nothing is watched any more, and nobody is told. The list, its history and who is told are deleted from the server.", action: "Remove", danger: true }))) return;
-    if (await attempt(uninstall().then(() => true))) (again(), toast("The monitor is removed", { kind: "ok" }));
+  }, [at, waits, removing]);
+  const remove = async (at: Remote) => {
+    if (!(await confirm({ title: `Remove the monitor from ${serverName(at)}?`, text: "Nothing is watched any more, and nobody is told. The list, its history and who is told are deleted from the server.", action: "Remove", danger: true }))) return;
+    if (await attempt(uninstall(at).then(() => true))) toast(`The monitor is removed from ${serverName(at)}`, { kind: "ok" });
   };
-  const disconnect = async () => {
-    if (!(await confirm({ title: "Disconnect from the monitor?", text: "It goes on watching and telling the others. To connect this device again, choose the same server.", action: "Disconnect" }))) return;
-    await attempt(leave());
-    again();
+  const disconnect = async (at: Remote) => {
+    if (!(await confirm({ title: `Disconnect from the monitor on ${serverName(at)}?`, text: "It goes on watching and telling the others. To connect this device again, choose the same server.", action: "Disconnect" }))) return;
+    if (await attempt(leave(at).then(() => true))) toast(`This device is disconnected from ${serverName(at)}`, { kind: "ok" });
   };
+  if (at && removing) return <section className="chart thisdevice" role="status"><Spinner /><span className="grow"><h3>Removing the monitor from {serverName(at)}…</h3><p className="small soft">You can go on working meanwhile.</p></span></section>;
   return (
     <section className="chart thisdevice">
       <span className={"kindmark " + (at ? "ok" : "")}><ServerIcon size={18} aria-hidden /></span>
       <span className="grow"><h3>{at ? `Runs on ${serverName()}` : "Runs on this device"}</h3><p className="small soft">{at ? "It watches around the clock. This app reaches it through SSH." : "It watches only while this app is open. On one of your servers it goes on when this device is off, and the app puts it there for you."}</p></span>
       {at ? <>
-        {update && <Button onClick={() => openDialog(<HubInstall host={at.server} />)}>Update</Button>}
+        {update && <Button onClick={() => installOn(at.server)}>Update</Button>}
         <IconButton label="More for the monitor" icon={Ellipsis} onClick={(e) => openMenu(menuAt(e, [
-          { label: "Disconnect this device", icon: Unplug, action: () => void disconnect() },
-          { label: "Remove from the server", icon: Trash2, danger: true, action: () => void remove() },
+          { label: "Disconnect this device", icon: Unplug, action: () => void disconnect(at) },
+          { label: "Remove from the server", icon: Trash2, danger: true, action: () => void remove(at) },
         ]))} />
       </> : <Button kind="primary" onClick={chooseServer}>Install on a server</Button>}
     </section>

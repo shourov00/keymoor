@@ -2,6 +2,7 @@ import { ChevronRight, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { confirm, report } from "../app/core";
 import { configOf, monitors, saveMonitor, showMonitor, type Monitor, type MonitorConfig, type What } from "../app/monitors";
+import { remote } from "../app/remote";
 import { Store, useStore } from "../app/store";
 import { Button, IconButton, Input, Select, Switch, TextArea, type Choice } from "../ui";
 
@@ -15,14 +16,17 @@ const starts: { [K in Exclude<What["kind"], "server">]: What } = {
   dns: { kind: "dns", host: "", record: "A", server: "", expect: "" },
   heartbeat: { kind: "heartbeat", grace: 3600 },
 };
-async function leave(): Promise<boolean> {
+// Numbers of monitors mean something else on another hub.
+let hub = remote.value.at;
+remote.subscribe(() => { if (hub !== remote.value.at) hub = remote.value.at, monitorEditing.set({ now: null }); });
+export async function leaveEditor(): Promise<boolean> {
   const e = monitorEditing.value.now;
   if (e && JSON.stringify(e.original) !== JSON.stringify(e.draft) && !(await confirm({ title: "Discard your changes?", text: "What you changed here has not been saved.", action: "Discard", danger: true }))) return false;
   monitorEditing.set({ now: null });
   return true;
 }
 export async function editMonitor(m: Monitor | null, kind: keyof typeof starts = "web") {
-  if (!(await leave())) return;
+  if (!(await leaveEditor())) return;
   const draft: MonitorConfig = m ? configOf(m) : { ...starts[kind], name: "", every: kind === "heartbeat" ? 86400 : 60, timeout: 10, tries: 2, remind: 0, channels: null, paused: false, quiet_until: 0 };
   monitorEditing.set({ now: { id: m?.id ?? null, original: draft, draft } });
 }
@@ -61,7 +65,7 @@ export function MonitorEditor() {
   const names = { web: "website", port: "port", ping: "ping", dns: "DNS name", heartbeat: "job", server: "server" };
   return (
     <aside className="inspector" aria-label={now.id ? "Edit" : "New"}>
-      <div className="inspector-head"><h2 className="grow cut">{now.id ? now.original.name : `New ${names[d.kind]}`}</h2><IconButton label="Close" icon={X} onClick={() => void leave()} /></div>
+      <div className="inspector-head"><h2 className="grow cut">{now.id ? now.original.name : `New ${names[d.kind]}`}</h2><IconButton label="Close" icon={X} onClick={() => void leaveEditor()} /></div>
       <form className="inspector-body" id="monitor-editor" onSubmit={(e) => { e.preventDefault(); if (!missing) void save(); }}>
         {d.kind === "web" && <Input label="Address" value={d.url} onChange={(url) => set({ url })} placeholder="https://shop.example.com" mono autoFocus={!now.id} inputMode="url" />}
         {d.kind === "port" && <div className="pair"><Input label="Address" value={d.host} onChange={(host) => set({ host })} placeholder="db.example.com" mono autoFocus={!now.id} /><Input label="Port" value={short(d.port)} onChange={(v) => digits(v, (port) => port < 65536 && set({ port }))} inputMode="numeric" placeholder="5432" mono /></div>}
@@ -109,7 +113,7 @@ export function MonitorEditor() {
         </Fold>
         <button type="submit" hidden />
       </form>
-      <div className="inspector-foot"><Button onClick={() => void leave()}>Cancel</Button><span className="grow" /><Button kind="primary" type="submit" form="monitor-editor" disabled={busy || missing}>{now.id ? "Save" : "Start watching"}</Button></div>
+      <div className="inspector-foot"><Button onClick={() => void leaveEditor()}>Cancel</Button><span className="grow" /><Button kind="primary" type="submit" form="monitor-editor" disabled={busy || missing}>{now.id ? "Save" : "Start watching"}</Button></div>
     </aside>
   );
 }

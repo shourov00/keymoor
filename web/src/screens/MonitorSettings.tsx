@@ -33,6 +33,7 @@ function turn({ problem, device, ...c }: Channel, on: boolean) {
 }
 export function Notifications() {
   const channels = useStore(monitors, (m) => m.channels);
+  const problem = useStore(monitors, (m) => m.problem);
   const device = useStore(thisDevice, (h) => h);
   const inApp = useStore(here, (h) => !!h.now);
   const [busy, set] = useState(false);
@@ -43,7 +44,8 @@ export function Notifications() {
     if (id !== undefined) await test(id);
   };
   const others = (Object.keys(ways) as Channel["kind"][]).filter((k) => k !== "push").map((k) => ({ label: ways[k].name, icon: ways[k].icon, action: () => openDialog(<ChannelDialog kind={k} />) }));
-  if (!channels) return <div className="empty"><Spinner /></div>;
+  // A server that is down must not stand in the way of disconnecting from it.
+  if (!channels) return <>{inApp && <HubPlace />}{!problem && <div className="empty"><Spinner /></div>}</>;
   return (
     <>
       {inApp && <HubPlace />}

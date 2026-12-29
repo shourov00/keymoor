@@ -19,7 +19,7 @@ import { startOnAndroid } from "./back";
 import { closeDialog, core, dismiss, openMenu, overlay, sync, usePreference, vault } from "./core";
 import { here, lookHere } from "./here";
 import { leaves } from "./layout";
-import { followMessages, monitors } from "./monitors";
+import { countDown, followMessages, seen } from "./monitors";
 import { Palette } from "./Palette";
 import { activeTab, askToClose, change, close, colorOf, connect, go, loadTerminals, moveTab, place, restore, sessions, showTab, tabs, type Section, type Session, type Tab } from "./sessions";
 import { Store, useStore } from "./store";
@@ -53,12 +53,11 @@ export const Mark = ({ size = 24 }: { size?: number }) => (
   </svg>
 );
 
-const countDown = (m: { list: { state: string }[] | null }) => m.list?.filter((x) => x.state === "down").length ?? 0;
 function Sidebar({ rail }: { rail: boolean }) {
   const { view, section } = useStore(place, (p) => p);
   const { status } = useStore(vault, (v) => v);
   const stuck = useStore(sync, (s) => s.phase === "locked" || s.phase === "signed_out" || s.phase === "failed");
-  const down = useStore(monitors, countDown);
+  const down = useStore(seen, countDown);
   const sections = useSections();
   return (
     <nav className={"sidebar" + (rail ? " rail" : "")} aria-label="Sections">
@@ -86,7 +85,7 @@ function Sidebar({ rail }: { rail: boolean }) {
 function PhoneBar() {
   const { view, section } = useStore(place, (p) => p);
   const count = useStore(tabs, (t) => t.all.length);
-  const down = useStore(monitors, countDown);
+  const down = useStore(seen, countDown);
   const sections = useSections();
   const more = sections.filter((s) => !s.phone);
   return (

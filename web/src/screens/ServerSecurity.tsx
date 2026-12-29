@@ -1,7 +1,7 @@
 import { Ban, ExternalLink, HeartPulse, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { ago, attempt, confirm, count, find, setPreference, title, toast, usePreference } from "../app/core";
-import { monitorOf, monitors, showMonitor } from "../app/monitors";
+import { seen, watchOf } from "../app/monitors";
 import type { Server } from "../app/servers";
 import { useStore } from "../app/store";
 import type { Finding, Fix, Level, SecurityFacts, WazuhAgent } from "../core/types";
@@ -114,7 +114,7 @@ export function ServerSecurity({ s }: { s: Server }) {
   const root = useStore(s.view, (v) => v.root);
   const { data, error, busy, reload } = useLoaded(async () => (await s.link()).security(), [s, root], { of: s, name: "security", first: async () => (await s.link()).securityQuick() });
   const tries = useLoaded(async () => (await s.link()).logins(1440), [s, root], { of: s, name: "logins 1440" });
-  useStore(monitors, (m) => m.list);
+  useStore(seen, (v) => v.by);
   const [address, setAddress] = useState("");
   const [working, setWorking] = useState("");
   if (!data) return error ? <Empty icon={ShieldAlert} title="This did not work" action={<Button icon={RefreshCw} onClick={reload}>Try again</Button>}>{error}</Empty> : <div className="empty"><Spinner /><p>Looking at how this server is locked…</p></div>;
@@ -122,7 +122,7 @@ export function ServerSecurity({ s }: { s: Server }) {
   const open = data.findings.filter((x) => x.level !== "fine");
   const fine = data.findings.filter((x) => x.level === "fine");
   const worst = open.some((x) => x.level === "danger") ? "bad" : open.some((x) => x.level === "warning") ? "warn" : open.length ? "" : "ok";
-  const watched = monitorOf(s.host);
+  const watched = watchOf(s.host)?.monitor;
 
   /** Changes need the administrator; asks for that first. */
   const change: Change = async (name, done, run) => {
@@ -157,7 +157,7 @@ export function ServerSecurity({ s }: { s: Server }) {
       {!f.complete && <AsRoot s={s}>An ordinary user cannot see passwords, other people's keys or the firewall.</AsRoot>}
       {open.length > 0 && <section className="chart"><header><h3>What to change</h3></header><Findings list={open} fix={(x) => void fix(x)} /></section>}
       {watched?.kind === "server" && watched.security
-        ? <div className="note"><HeartPulse size={18} aria-hidden /><span className="grow">Your monitor tells you when somebody new logs in or when users, keys or open ports change.</span><Button tight onClick={() => showMonitor(watched.id)}>What happened</Button></div>
+        ? <div className="note"><HeartPulse size={18} aria-hidden /><span className="grow">Your monitor tells you when somebody new logs in or when users, keys or open ports change.</span><Button tight onClick={() => void monitorServer(s.host)}>What happened</Button></div>
         : <div className="note"><HeartPulse size={18} aria-hidden /><span className="grow">This is how it looks now. A monitor tells you around the clock when somebody new logs in or something here changes.</span><Button tight onClick={() => void monitorServer(s.host)}>Watch around the clock</Button></div>}
       <div className="dashcols">
         <section className="chart">

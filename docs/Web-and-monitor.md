@@ -47,7 +47,7 @@ On the server it is the service `monitor-hub`: the program is `/usr/local/bin/mo
 
 Nobody but the app reaches such a hub. So it cannot serve the web version or a public status page, and it cannot take calls from jobs or reports from other servers. It does check whether other servers, their ports and websites are up.
 
-On a Mac, iPhone and iPad you can see the load, memory and disks of several servers: put a hub on each with Monitor, **Add Server…**. The servers then stand next to each other at the top of the page. Every hub has its own monitors and its own ways to tell people. If a server is gone for good, **Disconnect This Device…** takes it off the page without reaching it.
+In every app you can see the load, memory and disks of several servers: put a hub on each with Monitor, **Add Server…**. The servers then stand next to each other at the top of the page. Every hub has its own monitors and its own ways to tell people. If a server is gone for good, **Disconnect This Device…** takes it off the page without reaching it.
 
 ## What it can watch
 

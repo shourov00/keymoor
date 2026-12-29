@@ -3,12 +3,12 @@ import type { Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer as createWeb } from "node:http";
-import { createServer } from "node:net";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { root, test } from "./inside";
 import { dialog, inspector, nav, open, prompt, shows } from "./steps";
-import { expect, freePort } from "./world";
+import { expect, freePort, Hub } from "./world";
 
 const chooseFiles = async (page: Page, files: { name: string; text: string | Buffer }[]) => {
   const chooser = page.waitForEvent("filechooser");
@@ -215,22 +215,127 @@ async function addCloud(app: Page) {
   await dialog(app).getByRole("button", { name: "Save" }).click();
 }
 
-test("the monitor is put on a server", async ({ app }) => {
-  const port = Number(process.env.GUARD_PORT ?? 0);
-  test.skip(!port, "needs the server of scripts/test-hub.sh");
+test("the monitor is put on servers, watches them and is removed", async ({ app }) => {
+  const ports = (process.env.GUARD_PORT ?? "").split(",").filter(Boolean).map(Number);
+  test.skip(!ports.length, "needs the server of scripts/test-hub.sh");
   test.setTimeout(150_000);
   await app.route("**/monitor/*.gz", (r) => r.fulfill({ path: join(root, "apple/App/Resources/Hub", r.request().url().split("/").pop()!), contentType: "application/gzip" }));
-  await app.evaluate(async ({ port, key }) => {
+  await app.evaluate(async ({ ports, key }) => {
     const core = window.testing.core;
     const k = await core.data<{ algorithm: string; public_key: string; private_key: string }>("inspect_key", { text: key });
     const id = await core.create("key", { label: "Laptop", algorithm: k.algorithm, public_key: k.public_key, private_key: k.private_key, storage: "vault" } as never);
-    await core.create("host", { label: "shop", address: "127.0.0.1", port, username: "root", key_id: id } as never);
-  }, { port, key: readFileSync(process.env.GUARD_KEY!, "utf8") });
+    for (const port of ports) await core.create("host", { label: `shop-${port}`, address: "127.0.0.1", port, username: "root", key_id: id } as never);
+  }, { ports, key: readFileSync(process.env.GUARD_KEY!, "utf8") });
   await nav(app, "Monitor");
-  await app.getByRole("button", { name: /server/i }).first().click();
-  await dialog(app).getByText("shop").first().click();
-  await app.getByRole("button", { name: "Trust and connect" }).click();
-  const go = dialog(app).getByRole("button", { name: /^(Install|Connect)$/ });
-  await go.click({ timeout: 30_000 });
-  await app.getByText(/The monitor runs on shop|connected to the monitor/).waitFor({ timeout: 90_000 });
+  const bar = app.getByRole("group", { name: "Servers with a monitor" });
+  const on = (port: number) => bar.getByRole("button", { name: new RegExp(`shop-${port}$`) });
+  for (const port of ports) {
+    await bar.getByRole("button", { name: "This device" }).click();
+    await app.getByRole("button", { name: "Install on a server" }).click();
+    await dialog(app).getByText(`shop-${port}`).first().click();
+    await app.getByRole("button", { name: "Trust and connect" }).click();
+    await dialog(app).getByRole("button", { name: /^(Install|Connect)$/ }).click({ timeout: 30_000 });
+    await app.getByText(new RegExp(`The monitor runs on shop-${port}|connected to the monitor`)).waitFor({ timeout: 90_000 });
+    await dialog(app).getByRole("button", { name: "Set up over SSH" }).click();
+    await expect(app.getByRole("heading", { name: `shop-${port}` })).toBeVisible({ timeout: 30_000 });
+    await expect(app.locator(".verdict")).toContainText("Up for");
+    await app.getByRole("button", { name: "All monitors" }).click();
+  }
+  await on(ports[0]).click();
+  await expect(app.getByRole("button", { name: new RegExp(`^shop-${ports[0]}`) })).toBeVisible();
+  await app.getByRole("tab", { name: "Notifications", exact: true }).click();
+  for (const port of ports) {
+    await on(port).click();
+    await app.getByRole("button", { name: "More for the monitor" }).click();
+    await app.getByRole("menuitem", { name: "Remove from the server" }).click();
+    await dialog(app).getByRole("button", { name: "Remove" }).click();
+    await expect(app.getByText(`The monitor is removed from shop-${port}`)).toBeVisible({ timeout: 30_000 });
+    await expect(on(port)).toHaveCount(0);
+  }
+});
+
+test("several servers have a monitor of their own", async ({ app, sshd }) => {
+  test.setTimeout(90_000);
+  const hubs = [await Hub.start(), await Hub.start()];
+  // Takes connections and never says a word, like a server that hangs.
+  const sockets = new Set<Socket>();
+  const silent = createServer((s) => void sockets.add(s.on("error", () => {})));
+  await new Promise<void>((r) => silent.listen(0, "127.0.0.1", r));
+  try {
+    await open(app, sshd);
+    const known = await Promise.all(hubs.map(async (h, i) => {
+      const headers = { "content-type": "application/json", origin: h.url };
+      const r = await fetch(h.url + "/api/session", { method: "POST", headers, body: JSON.stringify({ key: h.signIn.split("#key=")[1], label: "test" }) });
+      const cookie = r.headers.get("set-cookie")!.split(";")[0];
+      const monitor = i ? { name: "Orders", kind: "web", url: "http://127.0.0.1:9", tries: 1, every: 3600 } : { name: "Backup", kind: "heartbeat", every: 86400, grace: 0 };
+      expect((await fetch(h.url + "/api/monitors", { method: "POST", headers: { ...headers, cookie }, body: JSON.stringify(monitor) })).ok).toBe(true);
+      return { port: h.port, cookie };
+    }));
+    await app.evaluate(async ({ known, silent }) => {
+      const core = window.testing.core;
+      const [box] = await core.list("host");
+      const spare = await core.create("host", { ...box.value, label: "spare" } as never);
+      const far = await core.create("host", { ...box.value, label: "far", port: silent } as never);
+      await core.create("host", { ...box.value, label: "bare" } as never);
+      await core.create("host", { ...box.value, label: "elsewhere", address: "192.0.2.1" } as never);
+      // As the version before left it: only the one on the screen.
+      await core.data("set_local", { name: "hub-on-server", text: JSON.stringify({ server: box.id, ...known[0] }) });
+      await core.data("set_local", { name: "hubs-on-servers", text: JSON.stringify([{ server: spare, ...known[1] }, { server: far, port: 9, cookie: "hub=x" }]) });
+    }, { known, silent: (silent.address() as AddressInfo).port });
+    await app.reload();
+    await nav(app, "Monitor");
+    const bar = app.getByRole("group", { name: "Servers with a monitor" });
+    const on = (name: string) => bar.getByRole("button", { name: new RegExp(name + "$") });
+    await expect(on("box")).toHaveAttribute("aria-pressed", "true");
+    await expect(app.getByRole("button", { name: /^Backup/ })).toBeVisible();
+    await expect(app.getByRole("navigation", { name: "Sections" }).getByTitle("1 down")).toBeVisible();
+    await on("spare").click();
+    await expect(app.getByRole("button", { name: /^Orders/ })).toBeVisible();
+    await expect(app.getByRole("button", { name: /^Backup/ })).toHaveCount(0);
+    if (process.env.LOOK) await app.screenshot({ path: join(process.env.LOOK, "monitor-servers.png") });
+    await on("This device").click();
+    await expect(app.getByText("Know when something goes down")).toBeVisible();
+
+    await bar.getByRole("button", { name: "Add server…" }).click();
+    await dialog(app).getByText("bare").first().click();
+    await expect(dialog(app)).toContainText("Watch bare");
+    await dialog(app).getByRole("button", { name: "Cancel" }).click();
+    // No hub here can be reached from there, so it gets one of its own.
+    await bar.getByRole("button", { name: "Add server…" }).click();
+    await dialog(app).getByText("elsewhere").first().click();
+    await expect(dialog(app)).toContainText("Install the monitor");
+    await dialog(app).getByRole("button", { name: "Cancel" }).click();
+
+    await on("far").click();
+    await app.getByRole("tab", { name: "Notifications", exact: true }).click();
+    const more = async (what: string, answer: string) => {
+      await app.getByRole("button", { name: "More for the monitor" }).click();
+      await app.getByRole("menuitem", { name: what }).click();
+      await dialog(app).getByRole("button", { name: answer }).click();
+    };
+    await more("Remove from the server", "Remove");
+    await expect(app.getByText("Removing the monitor from far…")).toBeVisible();
+    await expect(async () => {
+      for (const s of sockets) s.destroy();
+      await expect(app.getByText(/The monitor is still on far\. If you cannot reach it any more, choose “Disconnect this device”/)).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await more("Disconnect this device", "Disconnect");
+    await expect(on("far")).toHaveCount(0, { timeout: 2000 });
+    await expect(on("box")).toHaveAttribute("aria-pressed", "true");
+    await more("Disconnect this device", "Disconnect");
+    await expect(on("spare")).toHaveAttribute("aria-pressed", "true");
+    await app.getByText("This device is disconnected from box").waitFor();
+    await app.reload();
+    await nav(app, "Monitor");
+    await expect(app.getByRole("button", { name: /^Orders/ })).toBeVisible();
+    await expect(bar.getByRole("button")).toHaveText(["This device", "spare", "Add server…"]);
+    await app.getByRole("tab", { name: "Notifications", exact: true }).click();
+    await more("Disconnect this device", "Disconnect");
+    await expect(bar.getByRole("button")).toHaveText(["This device", "Add server…"]);
+    await expect(app.getByRole("navigation", { name: "Sections" }).getByTitle("1 down")).toHaveCount(0);
+  } finally {
+    for (const s of sockets) s.destroy();
+    silent.close();
+    for (const h of hubs) await h.stop();
+  }
 });

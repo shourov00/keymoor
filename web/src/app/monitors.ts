@@ -1,7 +1,8 @@
 import { browserName } from "../core/hub";
 import type { Finding, Level, Sample, SecurityFacts, ServerFacts } from "../core/types";
-import { attempt, core, find, title, vault } from "./core";
-import { known, remote, watcher } from "./remote";
+import type { CoreError } from "../core/client";
+import { attempt, core, find, title, toast, vault } from "./core";
+import { known, looking, remote, watcher, type Remote } from "./remote";
 import { server } from "./servers";
 import { go, place } from "./sessions";
 import { Store } from "./store";
@@ -57,32 +58,66 @@ interface Watching {
 export const monitors = new Store<Watching>({ list: null, address: null, problem: "", open: null, tab: "monitors", channels: null, key: "" });
 
 const rank = (m: Monitor) => (m.state === "down" ? 0 : m.troubles.length || m.state === "unsure" ? 1 : m.state === "paused" ? 3 : 2);
+type Seen = Pick<Watching, "list" | "address" | "problem">;
+const nothing: Seen = { list: null, address: null, problem: "" };
+const keyOf = (at: Remote | null) => at?.server ?? "";
+/** What each hub said last, by the server it is on. This app's own is under "". */
+export const seen = new Store<{ by: Record<string, Seen> }>({ by: {} });
+export const seenAt = (by: Record<string, Seen>, at: Remote | null) => by[keyOf(at)] ?? nothing;
+export const countDown = ({ by }: { by: Record<string, Seen> }) => Object.values(by).reduce((n, { list }) => n + (list?.filter((m) => m.state === "down").length ?? 0), 0);
+
+async function refreshAt(from: Remote | null) {
+  if (from && remote.value.removing.includes(from.server)) return;
+  const told = (v: Partial<Seen>) => {
+    seen.set(({ by }) => ({ by: { ...by, [keyOf(from)]: { ...seenAt(by, from), ...v } } }));
+    if (remote.value.at === from) monitors.set(v);
+  };
+  const used = () => !from || remote.value.all.includes(from);
+  try {
+    const r = await watcher<{ monitors: Monitor[]; address: string; public: boolean }>("monitors", { at: from });
+    if (!used()) return;
+    r.monitors.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    told({ list: r.monitors, address: r.public ? r.address : null, problem: "" });
+  } catch (e) {
+    if (used()) told({ problem: (e as Error).message });
+    else if ((e as CoreError).kind === "signed_out") toast((e as Error).message, { kind: "bad" });
+  }
+}
 export async function refreshMonitors() {
   await known;
-  const from = remote.value.at;
-  try {
-    const r = await watcher<{ monitors: Monitor[]; address: string; public: boolean }>("monitors");
-    if (remote.value.at !== from) return;
-    r.monitors.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
-    monitors.set({ list: r.monitors, address: r.public ? r.address : null, problem: "" });
-  } catch (e) {
-    monitors.set({ problem: (e as Error).message });
-  }
+  await refreshAt(remote.value.at);
+}
+const asked = new Set<string>();
+/** A server that is down answers later than the next round. */
+async function refreshAll() {
+  await known;
+  await Promise.all([null, ...remote.value.all].filter((at) => !asked.has(keyOf(at))).map((at) => (asked.add(keyOf(at)), refreshAt(at).finally(() => asked.delete(keyOf(at))))));
 }
 export async function refreshChannels() {
   await known;
-  const r = await watcher<{ channels: Channel[]; push_key: string }>("channels");
-  monitors.set({ channels: r.channels, key: r.push_key });
+  const from = remote.value.at;
+  const r = await watcher<{ channels: Channel[]; push_key: string }>("channels", { at: from });
+  if (remote.value.at === from) monitors.set({ channels: r.channels, key: r.push_key });
 }
 let round = 0;
 setInterval(() => {
   round++;
   if (document.hidden || !vault.value.ready) return;
-  const looking = place.value.view === "section" && place.value.section === "monitor";
   // Now and then for the mark in the sidebar, often while it is on the screen.
-  if (looking || round % 6 === 0) void refreshMonitors();
+  if (round % 6 === 0) void refreshAll();
+  else if (looking()) void refreshMonitors();
 }, 5000);
-vault.subscribe(() => { if (vault.value.ready && !monitors.value.list) void refreshMonitors(); });
+let ready = false;
+vault.subscribe(() => { if (vault.value.ready !== ready && (ready = vault.value.ready)) void refreshAll(); });
+let shown = remote.value.at;
+remote.subscribe(() => {
+  const { at, all } = remote.value;
+  if (Object.keys(seen.value.by).some((k) => k && !all.some((r) => r.server === k))) seen.set(({ by }) => ({ by: Object.fromEntries(Object.entries(by).filter(([k]) => !k || all.some((r) => r.server === k))) }));
+  if (at === shown) return;
+  shown = at;
+  monitors.set({ ...seenAt(seen.value.by, at), channels: null, open: null });
+  if (vault.value.ready) void refreshMonitors();
+});
 
 export function configOf(m: Monitor): MonitorConfig {
   const { id, token, beats, troubles, day, month, state, since, reason, certificate, facts, sample, ...config } = m;
@@ -103,7 +138,15 @@ export function showMonitor(id: number | null) {
   if (place.value.view !== "section" || place.value.section !== "monitor") go("monitor");
 }
 
-export const monitorOf = (host: string) => monitors.value.list?.find((m) => m.kind === "server" && m.host === host);
+const watching = (list: Monitor[] | null, host: string) => list?.find((m) => m.kind === "server" && m.host === host);
+const monitorOf = (host: string) => watching(monitors.value.list, host);
+/** The monitor of a server and the hub it is on, the one on the screen first. */
+export function watchOf(host: string): { at: Remote | null; monitor: Monitor } | undefined {
+  for (const at of [remote.value.at, null, ...remote.value.all]) {
+    const monitor = watching(seenAt(seen.value.by, at).list, host);
+    if (monitor) return { at, monitor };
+  }
+}
 /** Puts the reporter on a server over SSH. `address` is the hub as the server reaches it. */
 export async function watchServer(host: string, address: string, security: boolean): Promise<number> {
   if (!monitors.value.list) await refreshMonitors();

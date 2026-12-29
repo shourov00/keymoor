@@ -1,16 +1,16 @@
 import { ArrowLeft, BellOff, BellRing, CircleAlert, Copy, Ellipsis, Globe, HeartPulse, Network, Pause, Pencil, Play, Plus, Radar, RefreshCw, Server as ServerIcon, ShieldCheck, Signpost, SquareTerminal, Trash2, Activity, Unplug, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ago, attempt, bytes, closeDialog, confirm, copy, count, duration, find, openDialog, openMenu, report, title, toast, useItems } from "../app/core";
-import { checkNow, configOf, forgetServer, lookHere, monitorOf, monitors, refreshChannels, refreshMonitors, removeMonitor, saveMonitor, showMonitor, thisDevice, watchServer, type Beat, type Monitor as Watched, type MonitorHistory, type MonitorTab, type SecurityWatch, type What } from "../app/monitors";
+import { checkNow, configOf, forgetServer, lookHere, monitors, refreshChannels, refreshMonitors, removeMonitor, saveMonitor, seen, seenAt, showMonitor, thisDevice, watchOf, watchServer, type Beat, type Monitor as Watched, type MonitorHistory, type MonitorTab, type SecurityWatch, type What } from "../app/monitors";
 import { here } from "../app/here";
-import { remote, tryAgain, watcher } from "../app/remote";
+import { choose, remote, tryAgain, waitsNow, watcher, type Remote } from "../app/remote";
 import { server, showDashboard } from "../app/servers";
 import { Store, useStore } from "../app/store";
 import { Button, Dialog, Empty, IconButton, Input, menuAt, SearchField, Segments, Spinner, Switch, type MenuItem } from "../ui";
 import { Chart, Meter, spanName, Tile } from "../ui/charts";
 import { percent, rate } from "./Dashboard";
-import { editMonitor, MonitorEditor, monitorEditing } from "./MonitorEditor";
-import { chooseServer } from "./HubInstall";
+import { editMonitor, leaveEditor, MonitorEditor, monitorEditing } from "./MonitorEditor";
+import { chooseServer, HubBar, installOn } from "./HubInstall";
 import { Notifications, StatusPage } from "./MonitorSettings";
 import { Header, HostPicker } from "./parts";
 import { Findings, levelKind } from "./ServerSecurity";
@@ -57,20 +57,33 @@ const ofChecks = (beats: Beat[], n: number) => [
   ...beats.slice(-n).map(([at, state, t]) => ({ state, title: `${spanName(at)}: ${["down", "up", "failed, not sure yet"][state]}${t === null ? "" : `, ${ms(t)}`}` })),
 ];
 
-function setUpServer(host: string) {
+export const stateOf = (list: Watched[]) => (list.some((m) => m.state === "down") ? "bad" : list.some((m) => m.troubles.length || m.state === "unsure") ? "warn" : list.some((m) => m.state !== "paused") ? "ok" : "");
+export function setUpServer(host: string) {
   openDialog(<SetUp host={host} />);
 }
+export async function showHub(at: Remote | null): Promise<boolean> {
+  if (at === remote.value.at) return true;
+  if (!(await leaveEditor())) return false;
+  await choose(at);
+  return true;
+}
+/** Shows how a server does, or begins to watch it: from a hub it reaches, else from one of its own. */
 export async function monitorServer(host: string) {
   if (!monitors.value.list) await refreshMonitors();
-  const m = monitorOf(host);
-  if (m) showMonitor(m.id);
-  else setUpServer(host);
+  const known = watchOf(host);
+  if (known) return void ((await showHub(known.at)) && showMonitor(known.monitor.id));
+  if (!here.value.now) return setUpServer(host);
+  const at = [remote.value.at, ...remote.value.all, null].find((at) => reaches(at, host));
+  if (at === undefined) installOn(host);
+  else if (await showHub(at)) setUpServer(host);
 }
 function newMonitor(): MenuItem[] {
   const own = (["web", "port", "ping", "dns", "heartbeat"] as const).map((k) => ({ label: kinds[k].name, icon: kinds[k].icon, action: () => editMonitor(null, k) }));
   return [...own, null, { label: "Server: load, memory, disks", icon: ServerIcon, action: () => openDialog(<HostPicker title="Which server?" done={([h]) => h && setTimeout(() => void monitorServer(h))} />) }];
 }
 
+const onThisComputer = (host: string) => /^(localhost|127\.|::1)/.test(find("host", host)!.value.address);
+const reaches = (at: Remote | null, host: string) => !!seenAt(seen.value.by, at).address || (at ? at.server === host : onThisComputer(host));
 /** The hub as a server reaches it, if it can. */
 function hubFrom(host: string | null): string | null {
   const { at } = remote.value;
@@ -104,7 +117,7 @@ function SetUp({ host }: { host: string }) {
       <p className="soft">It sends no logs, file names or passwords, and nobody can log in through it. Deleting the monitor removes the script again.</p>
       <Switch label="Watch its security too" hint="Runs as the administrator. Also sends who logged in and from where, the names of users, fingerprints of keys and open ports. You hear about a new login and about changes to users, keys, ports and the SSH server." value={security} onChange={setSecurity} />
       <Input label="Your hub, as this server reaches it" value={address} onChange={set} mono error={error ? sentence(error) + "." : null} hint="Use the address with your domain once the hub runs on a machine of its own." />
-      {local(address) && remote.value.at?.server !== host && !/^(localhost|127\.|::1)/.test(h.address) && <p className="note warn"><CircleAlert size={18} aria-hidden /><span>This address means “this computer” to every machine, so {title(h)} would look for the hub on itself.</span></p>}
+      {local(address) && remote.value.at?.server !== host && !onThisComputer(host) && <p className="note warn"><CircleAlert size={18} aria-hidden /><span>This address means “this computer” to every machine, so {title(h)} would look for the hub on itself.</span></p>}
     </Dialog>
   );
 }
@@ -112,21 +125,27 @@ function SetUp({ host }: { host: string }) {
 export function Monitor() {
   const { list, open, tab, problem } = useStore(monitors, (m) => m);
   const editor = useStore(monitorEditing, (e) => e.now);
-  const waits = useStore(remote, (r) => r.waits);
+  const at = useStore(remote, (r) => r.at);
+  const waits = useStore(remote, waitsNow);
+  const inApp = useStore(here, (h) => !!h.now);
+  const answers = !!list && !problem;
+  const hub = at?.server ?? "";
   useItems("host");
-  useEffect(() => { void refreshMonitors(); void refreshChannels().then(lookHere).catch(report); }, []);
+  useEffect(() => void refreshMonitors(), []);
+  useEffect(() => { if (answers) void refreshChannels().then(lookHere).catch(report); }, [at, answers]);
   const one = list?.find((m) => m.id === open);
   return (
     <div className="split">
       <div className="page dash">
-        {one ? <Detail key={one.id} m={one} /> : (
+        {one ? <Detail key={`${hub} ${one.id}`} m={one} /> : (
           <>
             <Header name="Monitor"><span className="grow" />{tab === "monitors" && !!list?.length && <Button kind="primary" icon={Plus} onClick={(e) => openMenu(menuAt(e, newMonitor()))}>New monitor</Button>}</Header>
+            {inApp && <HubBar />}
             <div className="dashtabs" role="tablist" aria-label="Monitor">{tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => monitors.set({ tab: t.id })}>{t.name}</button>)}</div>
-            {problem && <div className="note bad" role="alert"><CircleAlert size={18} aria-hidden /><span className="grow">{problem} What you see may be old; the hub itself goes on watching if it runs.</span>{waits && <Button tight onClick={() => { tryAgain(); void refreshMonitors(); void refreshChannels().catch(report); }}>Try again</Button>}</div>}
-            {tab === "monitors" && (list ? <List list={list} /> : !problem && <div className="empty"><Spinner /></div>)}
+            {problem && <div className="note bad" role="alert"><CircleAlert size={18} aria-hidden /><span className="grow">{sentence(problem).replace(/\.?$/, ".")} What you see may be old; the hub itself goes on watching if it runs.</span>{waits && <Button tight onClick={() => { tryAgain(); void refreshMonitors(); }}>Try again</Button>}</div>}
+            {tab === "monitors" && (list ? <List key={hub} list={list} /> : !problem && <div className="empty"><Spinner /></div>)}
             {tab === "notifications" && <Notifications />}
-            {tab === "status" && <StatusPage />}
+            {tab === "status" && <StatusPage key={hub} />}
           </>
         )}
       </div>

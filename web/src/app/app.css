@@ -271,6 +271,8 @@ dialog.palette { width: min(640px, calc(100vw - 24px)); margin-top: min(14dvh, 1
 .dash { gap: var(--space-4); }
 .dashhead { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .dashhead .who { height: auto; min-height: var(--control); padding: 4px 10px 4px 4px; margin-left: -4px; }
+.hubbar { display: flex; gap: var(--space-2); flex: none; overflow-x: auto; scrollbar-width: none; }
+.hubbar .chip { flex: none; gap: 6px; }
 .dashtabs { display: flex; gap: var(--space-5); flex: none; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .dashtabs button { flex: none; height: calc(var(--control) + 4px); color: var(--text-soft); font-weight: 500; border-bottom: 2px solid transparent; }
 .dashtabs button:hover { color: var(--text); }
