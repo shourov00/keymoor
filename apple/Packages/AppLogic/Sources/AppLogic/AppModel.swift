@@ -46,7 +46,9 @@ public final class AppModel {
     public private(set) var sync: SyncCenter!
     public private(set) var account: AccountCenter!
     public private(set) var lock: AppLock!
-    public private(set) var monitors: Monitors!
+    public private(set) var hubs: MonitorHubs!
+    /// The hub that is on the screen.
+    public var monitors: Monitors! { hubs.current }
     public private(set) var machines: Machines!
     @ObservationIgnored var servers: [String: ServerWatch] = [:]
     public private(set) var windows: [WindowModel] = []
@@ -84,7 +86,7 @@ public final class AppModel {
         account = AccountCenter(app: self, server: s.server)
         sync = SyncCenter(app: self, cloud: s.cloud)
         lock = AppLock(app: self)
-        monitors = Monitors(app: self)
+        hubs = MonitorHubs(app: self)
         machines = Machines(app: self)
         bridge.onChange { [weak self] in self?.dataChanged($0) }
         applyPreferences()
@@ -94,7 +96,7 @@ public final class AppModel {
     public func start() {
         account.start()
         sync.start()
-        monitors.start()
+        hubs.start()
         tunnels.startAutomatic()
     }
 
@@ -215,7 +217,7 @@ public final class AppModel {
         tunnels.wake()
         sync.start()
         sync.returned()
-        monitors.start()
+        hubs.start()
         updateVisibility()
     }
     public func resignedActive() {
@@ -227,7 +229,7 @@ public final class AppModel {
     /// The system is about to stop the app (iPad).
     public func enteredBackground() {
         sync.pause()
-        monitors.pause()
+        hubs.pause()
     }
 
     private struct StoredPane: Codable { var host: String?; var name: String; var directory: String?; var startup: String?; var command: String? }

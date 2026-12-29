@@ -249,7 +249,9 @@ public enum HubProblem: LocalizedError, Equatable {
 }
 
 @MainActor @Observable
-public final class Monitors {
+public final class Monitors: Identifiable {
+    /// Empty for the first hub, whose settings have no suffix.
+    public nonisolated let id: String
     public private(set) var hub: URL?
     /// The host that the hub is on if this app reaches it through SSH. `hub` is then its address on that host.
     public private(set) var server: String?
@@ -262,8 +264,7 @@ public final class Monitors {
     public var open: Int?
     public var settingUp: String?
     public var deleting: Monitor?
-    /// This device says so itself when something goes down, while the app runs.
-    public var notifies: Bool { didSet { try? app.core.setLocalPreference(name: "hub-notify", value: notifies ? "on" : "off") } }
+    public private(set) var isUninstalling = false
     @ObservationIgnored unowned let app: AppModel
     @ObservationIgnored private var cookie: String?
     @ObservationIgnored private var polling: Task<Void, Never>?
@@ -273,20 +274,26 @@ public final class Monitors {
     /// The login failed or was cancelled. Trying it every few seconds would lock the user out of the server.
     public private(set) var waitsForUser = false
 
-    init(app: AppModel) {
-        self.app = app
+    init(app: AppModel, id: String = "") {
+        (self.app, self.id) = (app, id)
         let c = URLSessionConfiguration.ephemeral
         (c.httpShouldSetCookies, c.httpCookieAcceptPolicy, c.timeoutIntervalForRequest) = (false, .never, 20)
         c.urlCache = nil
         network = URLSession(configuration: c, delegate: NoRedirects(), delegateQueue: nil)
-        hub = (try? app.core.localPreference(name: "hub")).flatMap { URL(string: $0) }
-        notifies = (try? app.core.localPreference(name: "hub-notify")) != "off"
-        cookie = app.services.readSecret(Self.secret, shared: false).map { String(decoding: $0, as: UTF8.self) }
+        hub = (try? app.core.localPreference(name: setting("hub"))).flatMap { URL(string: $0) }
+        cookie = app.services.readSecret(setting(Self.secret), shared: false).map { String(decoding: $0, as: UTF8.self) }
         if cookie == nil { hub = nil }
-        server = hub == nil ? nil : (try? app.core.localPreference(name: "hub-server")).flatMap { $0.isEmpty ? nil : $0 }
+        server = hub == nil ? nil : (try? app.core.localPreference(name: setting("hub-server"))).flatMap { $0.isEmpty ? nil : $0 }
         if let server, let port = hub?.port { door = app.core.door(hostId: server, port: UInt16(port)) }
     }
     private static let secret = "hub-session"
+    private func setting(_ name: String) -> String { id.isEmpty ? name : "\(name)-\(id)" }
+    public var title: String { server.map { app.library.host($0)?.value.title ?? "A deleted host" } ?? hub?.host ?? "New Hub" }
+    public var tone: Monitor.Tone {
+        if problem != nil { return .bad }
+        guard let list, !list.isEmpty else { return .none }
+        return down > 0 ? .bad : list.contains { $0.tone == .warn } ? .warn : .ok
+    }
     public var down: Int { list?.filter { $0.state == .down }.count ?? 0 }
     public func monitor(host: String) -> Monitor? { list?.first { $0.config.kind == .server && $0.config.host == host } }
 
@@ -318,28 +325,37 @@ public final class Monitors {
         let door = server.map { app.core.door(hostId: $0, port: UInt16(url.port ?? 80)) }
         let (_, set) = try await send(url, "session", "POST", Self.encoder.encode(SignIn(key: key, label: app.services.deviceName)), cookie: nil, through: door)
         guard let c = set?.split(separator: ";").first, c.hasPrefix("hub=") else { throw HubProblem.failed("this is not a hub") }
-        app.services.writeSecret(Self.secret, Data(c.utf8), shared: false)
-        try app.core.setLocalPreference(name: "hub", value: url.absoluteString)
-        try app.core.setLocalPreference(name: "hub-server", value: server ?? "")
+        app.services.writeSecret(setting(Self.secret), Data(c.utf8), shared: false)
+        try app.core.setLocalPreference(name: setting("hub"), value: url.absoluteString)
+        try app.core.setLocalPreference(name: setting("hub-server"), value: server ?? "")
         (hub, cookie, problem, list, channels) = (url, String(c), nil, nil, nil)
         (self.server, self.door, waitsForUser) = (server, door, false)
+        app.hubs.save()
         try await refresh()
         try await refreshChannels()
         start()
     }
+    /// Forgets the hub first: a server that is down would hold this up until the connection times out.
     public func disconnect() async {
-        _ = try? await call("session", "DELETE")
+        let (hub, cookie, door) = (hub, cookie, door)
+        self.door = nil
         forget()
+        guard let hub, let cookie else { return }
+        if let door {
+            _ = try? await door.ask(method: "DELETE", path: "/api/session", headers: ["Origin": hub.absoluteString, "Cookie": cookie], body: Data(), prompts: NobodyToAsk())
+            await door.close()
+        } else { _ = try? await ask(hub, "session", "DELETE", nil, cookie) }
     }
     private func forget() {
         polling?.cancel()
         polling = nil
-        app.services.writeSecret(Self.secret, nil, shared: false)
-        try? app.core.setLocalPreference(name: "hub", value: "")
-        try? app.core.setLocalPreference(name: "hub-server", value: "")
+        app.services.writeSecret(setting(Self.secret), nil, shared: false)
+        try? app.core.setLocalPreference(name: setting("hub"), value: "")
+        try? app.core.setLocalPreference(name: setting("hub-server"), value: "")
         closeDoor()
         (hub, cookie, list, channels, open, publicAddress) = (nil, nil, nil, nil, nil, nil)
-        (server, door) = (nil, nil)
+        (server, door, problem, waitsForUser) = (nil, nil, nil, false)
+        app.hubs.left(self)
     }
     private func closeDoor() { if let door { Task { await door.close() } } }
 
@@ -385,7 +401,9 @@ public final class Monitors {
     }
     /// Takes the hub off its server, with everything it knows.
     public func uninstall() async throws {
-        guard let server else { return }
+        guard let server, !isUninstalling else { return }
+        isUninstalling = true
+        defer { isUninstalling = false }
         let i = inspector(server)
         try await i.becomeRoot()
         try await i.removeHub()
@@ -408,7 +426,12 @@ public final class Monitors {
         guard let hub, let cookie else { throw HubProblem.signedOut }
         do { return try await send(hub, path, method, body.map { try Self.encoder.encode($0) }, cookie: cookie).0 } catch HubProblem.signedOut {
             // Unless somebody connected again meanwhile.
-            if self.cookie == cookie { forget(); problem = .signedOut }
+            if self.cookie == cookie {
+                let name = title
+                forget()
+                problem = .signedOut
+                if !app.hubs.connected.isEmpty { app.report("The monitor on \(name) does not know this device any more. Add the server again.") }
+            }
             throw HubProblem.signedOut
         }
     }
@@ -442,7 +465,7 @@ public final class Monitors {
             default: break
             }
             if case CoreError.Cancelled = error { throw HubProblem.failed("the app is not logged in to the server that the hub is on") }
-            throw HubProblem.failed(error.localizedDescription)
+            throw HubProblem.failed(error.userText ?? "the connection was stopped")
         }
     }
     private func ask(_ hub: URL, _ path: String, _ method: String, _ body: Data?, _ cookie: String?) async throws -> (Data, Int, String?) {
@@ -486,20 +509,32 @@ public final class Monitors {
         // The system cuts it anyway while the app sleeps.
         closeDoor()
     }
-    public func look() { lookers += 1; waitsForUser = false; guard hub != nil else { return }; Task { try? await refresh(); if channels == nil { try? await refreshChannels() } } }
+    public func look() { lookers += 1; wake() }
     public func rest() { lookers = max(0, lookers - 1) }
+    func takeLookers(of other: Monitors) {
+        (lookers, other.lookers) = (lookers + other.lookers, 0)
+        if lookers > 0 { wake() }
+    }
+    private func wake() {
+        waitsForUser = false
+        guard hub != nil else { return }
+        Task { try? await refresh(); if channels == nil { try? await refreshChannels() } }
+    }
 
     public func refresh() async throws {
         struct Answer: Decodable { let monitors: [Monitor]; let address: String; let `public`: Bool }
+        // An answer may come after the user left this hub.
+        let asked = cookie
         do {
             let r = try Self.decoder.decode(Answer.self, from: try await call("monitors"))
+            guard cookie == asked else { return }
             let new = r.monitors.sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.config.name.localizedStandardCompare($1.config.name) == .orderedAscending }
             if let list { tell(from: list, to: new) }
             if list != new { list = new }
             publicAddress = r.public ? r.address : nil
             problem = nil
         } catch let e as HubProblem {
-            problem = e
+            if cookie == asked { problem = e }
             throw e
         } catch is DecodingError {
             problem = .failed("the hub is of another version than this app")
@@ -507,7 +542,7 @@ public final class Monitors {
         }
     }
     private func tell(from old: [Monitor], to new: [Monitor]) {
-        guard notifies else { return }
+        guard app.hubs.notifies else { return }
         let before = Dictionary(old.map { ($0.id, $0) }) { a, _ in a }
         for m in new where Double(m.config.quietUntil) < Date().timeIntervalSince1970 {
             guard let b = before[m.id] else { continue }
@@ -584,7 +619,9 @@ public final class Monitors {
 
     public func refreshChannels() async throws {
         struct Answer: Decodable { let channels: [Channel] }
-        channels = try Self.decoder.decode(Answer.self, from: try await call("channels")).channels
+        let asked = cookie
+        let new = try Self.decoder.decode(Answer.self, from: try await call("channels")).channels
+        if cookie == asked { channels = new }
     }
     @discardableResult
     public func save(_ c: Channel) async throws -> Int {
@@ -617,14 +654,9 @@ public final class Monitors {
     }
 }
 extension WindowModel {
-    public func showMonitor(_ id: Int?) {
-        app.monitors.open = id
+    public func monitorServer(_ host: String) {
         section = .monitor
         select(nil)
-    }
-    public func monitorServer(_ host: String) {
-        let m = app.monitors.monitor(host: host)
-        showMonitor(m?.id)
-        if m == nil, app.monitors.hub != nil { app.monitors.settingUp = host }
+        if app.monitors.hub != nil { app.hubs.watch(host) }
     }
 }

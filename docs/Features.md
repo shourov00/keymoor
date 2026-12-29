@@ -102,6 +102,7 @@ Linux servers, over SSH. Nothing gets installed.
 | Email, Telegram, Slack, Discord, ntfy, webhook | ◐ | Tested with stand-ins |
 | Messages in the browser | ◐ | |
 | Installing the hub from the app | ● | From every app, on Linux with systemd |
+| Hubs on several servers, next to each other | ◐ | Mac, iPhone and iPad only. The others show one hub |
 
 ## Vault and sync
 

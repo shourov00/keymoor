@@ -152,8 +152,8 @@ private struct SecurityView: View {
     }
     @ViewBuilder private var watching: some View {
         if app.monitors.hub != nil {
-            if let m = app.monitors.monitor(host: server.id), m.config.security == true {
-                Note("Your monitor tells you when somebody new logs in or when users, keys or open ports change.", symbol: HomeSection.monitor.symbol) { Button("What Happened") { window.showMonitor(m.id) } }
+            if let m = app.hubs.find(host: server.id)?.monitor, m.config.security == true {
+                Note("Your monitor tells you when somebody new logs in or when users, keys or open ports change.", symbol: HomeSection.monitor.symbol) { Button("What Happened") { window.monitorServer(server.id) } }
             } else {
                 Note("This is how it looks now. A monitor tells you around the clock when somebody new logs in or something here changes.", symbol: HomeSection.monitor.symbol) { Button("Watch Around the Clock") { window.monitorServer(server.id) } }
             }

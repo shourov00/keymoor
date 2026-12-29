@@ -30,7 +30,7 @@ struct HubConnection: View {
             .padding(16).frame(maxWidth: 640, alignment: .leading).raised()
         }
         // One sheet after the other.
-        .sheet(isPresented: $picks) { ServerPicker { h in Task { try? await Task.sleep(for: .milliseconds(500)); app.monitors.installing = h } } }
+        .sheet(isPresented: $picks) { ServerPicker { h in Task { try? await Task.sleep(for: .milliseconds(500)); app.hubs.add(h) } } }
     }
 }
 
@@ -120,7 +120,7 @@ struct HubInstall: View {
     private func fail(_ error: Error) {
         if error is CancellationError { return }
         if case CoreError.Cancelled = error { problem = "Without logging in this is not possible."; return }
-        problem = Words.sentence(error.localizedDescription)
+        problem = Words.sentence(error.userText ?? "")
     }
 }
 
@@ -145,16 +145,17 @@ struct NotificationSettings: View {
     @State private var uninstalls = false
     @State private var hasUpdate = false
     var body: some View {
-        @Bindable var m = app.monitors
+        @Bindable var hubs = app.hubs
+        let m: Monitors = app.monitors
         let host = m.server.map { app.library.host($0)?.value.title ?? "a host that was deleted" }
         HStack(spacing: 14) {
-            KindMark(symbol: "bell.badge", tone: m.notifies ? .ok : .none)
+            KindMark(symbol: "bell.badge", tone: hubs.notifies ? .ok : .none)
             VStack(alignment: .leading, spacing: 3) {
                 Text("This Device").font(.headline)
                 Text(host != nil ? "The app says so itself when something goes down or comes back, while it runs. To hear about it while the app is closed as well, add another way below. The easiest is ntfy, a free app for your phone." : "The app says so itself when something goes down or comes back, while it runs. To hear about it while the app is closed as well, open the hub in a browser on this device and turn on messages there. On an iPad or iPhone, first add that page to the Home Screen.").font(.callout).foregroundStyle(Look.textSoft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Toggle("This device", isOn: $m.notifies).labelsHidden()
+            Toggle("This device", isOn: $hubs.notifies).labelsHidden()
         }
         .padding(16).raised()
         HStack {
@@ -182,14 +183,14 @@ struct NotificationSettings: View {
                 }
                 .padding(12).raised()
             }
-        } else { Loading("Asking the hub…") }
+        } else if m.problem == nil { Loading("Asking the hub…") }
         Text("The hub has to send these on its own while you are away, so their passwords and tokens are stored there, readable to whoever controls that machine. Your vault is not.").font(.callout).foregroundStyle(Look.textFaint)
         HStack {
             Text("Hub").font(.headline)
             if let host { Text("On \(host), through SSH").font(.callout).foregroundStyle(Look.textSoft).lineLimit(1) } else { Text(m.hub?.absoluteString ?? "").font(.callout.monospaced()).foregroundStyle(Look.textSoft).textSelection(.enabled) }
             Spacer()
             if hasUpdate { Button("Update…") { m.installing = m.server } }
-            if host != nil {
+            if m.isUninstalling { ProgressView().controlSize(.small); Text("Removing…").foregroundStyle(Look.textSoft) } else if host != nil {
                 Menu {
                     Button("Disconnect This Device…", systemImage: "xmark.circle") { leaves = true }
                     Button("Remove from the Server…", systemImage: "trash", role: .destructive) { uninstalls = true }
@@ -199,10 +200,18 @@ struct NotificationSettings: View {
         }
         // Again after an update.
         .task(id: m.installing) { hasUpdate = await m.hasUpdate() }
-        .confirmationDialog("Remove the monitor from \(host ?? "")?", isPresented: $uninstalls, titleVisibility: .visible) { Button("Remove", role: .destructive) { app.attempt { try await m.uninstall(); app.report("The monitor is removed") } } } message: { Text("Nothing is watched any more, and nobody is told. The list, its history and the ways to tell people are deleted. This cannot be undone.") }
+        .confirmationDialog("Remove the monitor from \(host ?? "")?", isPresented: $uninstalls, titleVisibility: .visible) { Button("Remove", role: .destructive) { uninstall(m) } } message: { Text("Nothing is watched any more, and nobody is told. The list, its history and the ways to tell people are deleted. This cannot be undone.") }
         .confirmationDialog("Disconnect from the hub?", isPresented: $leaves, titleVisibility: .visible) { Button("Disconnect", role: .destructive) { Task { await m.disconnect() } } } message: { Text(host != nil ? "It goes on watching and telling the others. To connect this device again, choose the same server." : "It goes on watching and telling the others. To connect this device again you need its address with the key.") }
         .confirmationDialog("Stop telling “\(removed?.name ?? "")”?", isPresented: Binding { removed != nil } set: { if !$0 { removed = nil } }, titleVisibility: .visible) { Button("Remove", role: .destructive) { if let c = removed { app.attempt { try await m.remove(c) } } } } message: { Text("It gets no more messages.") }
         .sheet(item: $edited) { ChannelEditor(c: $0) }
+    }
+    private func uninstall(_ m: Monitors) {
+        Task {
+            do { try await m.uninstall(); app.report("The monitor is removed") } catch {
+                guard let t = error.userText else { return }
+                app.report("\(Words.sentence(t)). The monitor is still on the server. If you cannot reach it any more, choose Disconnect This Device instead.")
+            }
+        }
     }
 }
 

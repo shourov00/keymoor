@@ -59,7 +59,7 @@ private struct Sidebar: View {
                     ForEach(list) { s in
                         SideRow(isOn: window.selected == nil && window.section == s) { window.go(s) } content: {
                             SideLabel(title: s.title, symbol: s.symbol)
-                            if s == .monitor, app.monitors.down > 0 { Chip("\(app.monitors.down)", tone: .bad) }
+                            if s == .monitor, app.hubs.down > 0 { Chip("\(app.hubs.down)", tone: .bad) }
                         }
                         .accessibilityIdentifier("section-\(s.rawValue)")
                     }
@@ -242,7 +242,7 @@ private struct NarrowShell: View {
         .tabBarMinimizeBehavior(.onScrollDown)
     }
     private func section(_ s: HomeSection) -> some SwiftUI.TabContent<Place> {
-        SwiftUI.Tab(s.title, systemImage: s.symbol, value: Place.section(s)) { NavigationStack { HomeView(section: s) } }.badge(s == .monitor ? app.monitors.down : 0)
+        SwiftUI.Tab(s.title, systemImage: s.symbol, value: Place.section(s)) { NavigationStack { HomeView(section: s) } }.badge(s == .monitor ? app.hubs.down : 0)
     }
     private var more: some View {
         NavigationStack(path: $path) {

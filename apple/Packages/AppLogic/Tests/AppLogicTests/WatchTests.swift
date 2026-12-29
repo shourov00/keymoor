@@ -9,6 +9,21 @@ import XCTest
 
 private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../..").standardizedFileURL
 
+private func silentServer(_ port: UInt16) -> Int32 {
+    #if canImport(Glibc)
+    let s = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+    #else
+    let s = socket(AF_INET, SOCK_STREAM, 0)
+    #endif
+    var a = sockaddr_in()
+    a.sin_family = sa_family_t(AF_INET)
+    a.sin_port = port.bigEndian
+    a.sin_addr.s_addr = inet_addr("127.0.0.1")
+    let bound = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+    XCTAssertEqual([bound, listen(s, 8)], [0, 0])
+    return s
+}
+
 @MainActor
 final class WatchTests: AppCase {
     func testLooksAtAServer() async throws {
@@ -115,12 +130,12 @@ final class WatchTests: AppCase {
         XCTAssertNil(after.build)
     }
 
-    private func hub(_ port: UInt16) async throws -> String {
+    private func hub(_ port: UInt16, data: String = "hub") async throws -> String {
         let p = Process(), out = folder.appendingPathComponent("hub-\(UUID().uuidString).txt")
         p.executableURL = root.appendingPathComponent("core/target/debug/hub")
         try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: p.executableURL!.path), "no hub: cargo build -p hub")
         _ = FileManager.default.createFile(atPath: out.path, contents: nil)
-        p.environment = ["HUB_LISTEN": "127.0.0.1:\(port)", "HUB_DATA": folder.appendingPathComponent("hub").path, "HUB_WEB": folder.path, "PATH": "/usr/bin:/bin"]
+        p.environment = ["HUB_LISTEN": "127.0.0.1:\(port)", "HUB_DATA": folder.appendingPathComponent(data).path, "HUB_WEB": folder.path, "PATH": "/usr/bin:/bin"]
         p.standardOutput = try FileHandle(forWritingTo: out)
         try p.run()
         processes.append(p)
@@ -228,6 +243,79 @@ final class WatchTests: AppCase {
         XCTAssertNil(services.secrets["hub-session"])
         do { try await again.refresh(); XCTFail("signed out") } catch { XCTAssertEqual(again.problem, .signedOut) }
         XCTAssertNil(again.hub)
+    }
+    func testWatchesThroughSeveralHubs() async throws {
+        let services = FakeServices("mac"), app = try app(services: services), hubs = app.hubs!
+        let ports = [freePort(), freePort()]
+        let first = hubs.current
+        try await first.connect(try await hub(ports[0], data: "one"))
+
+        hubs.add("a-host")
+        XCTAssertFalse(hubs.current === first)
+        XCTAssertEqual(hubs.current.installing, "a-host")
+        hubs.current.installing = nil
+        hubs.endAdding()
+        XCTAssertTrue(hubs.current === first)
+        XCTAssertEqual(hubs.all.count, 1)
+
+        hubs.add("a-host")
+        let second = hubs.current
+        try await second.connect(try await hub(ports[1], data: "two"))
+        second.installing = nil
+        hubs.endAdding()
+        XCTAssertTrue(hubs.current === second)
+
+        var c = MonitorConfig(.port)
+        (c.host, c.port, c.every, c.tries) = ("127.0.0.1", 1, 5, 1)
+        try await first.save(c.tidied)
+        try await second.save(c.tidied)
+        c = MonitorConfig(.server)
+        (c.name, c.host) = ("Box", "a-host")
+        let box = try await second.save(c)
+        for _ in 0..<100 where hubs.down < 2 {
+            try await first.refresh()
+            try await second.refresh()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual([first.down, second.down, hubs.down], [1, 1, 2])
+
+        hubs.choose(first)
+        hubs.watch("a-host")
+        XCTAssertTrue(hubs.current === second)
+        XCTAssertEqual(second.open, box)
+
+        let again = try self.app(services: services).hubs!
+        XCTAssertEqual(again.connected.map(\.hub), [first.hub, second.hub])
+
+        await second.disconnect()
+        XCTAssertTrue(hubs.current === first)
+        XCTAssertEqual(hubs.all.count, 1)
+        XCTAssertNotNil(services.secrets["hub-session"])
+        XCTAssertEqual(try self.app(services: services).hubs.connected.map(\.hub), [first.hub])
+    }
+    func testLeavesAHubWhoseServerIsDown() async throws {
+        let services = FakeServices("mac"), before = try app(services: services)
+        // Connections are accepted, but nobody ever says anything.
+        let port = freePort(), silent = silentServer(port)
+        var h = blankHost()
+        (h.label, h.address, h.settings.port, h.settings.username) = ("gone", "127.0.0.1", port, "x")
+        let id = try before.core.saveHost(vaultId: personal, id: nil, value: h)
+        try before.core.setLocalPreference(name: "hub", value: "http://127.0.0.1:8484")
+        try before.core.setLocalPreference(name: "hub-server", value: id)
+        services.secrets["hub-session"] = Data("hub=x".utf8)
+
+        let app = try app(services: services), m = app.monitors!
+        XCTAssertEqual([m.server, m.title], [id, "gone"])
+        let asking = Task { try? await m.refresh() }
+        try await Task.sleep(for: .milliseconds(200))
+        let leaving = Task { await m.disconnect() }
+        try await wait("the hub to be gone", 2) { m.hub == nil }
+        XCTAssertNil(services.secrets["hub-session"])
+        // Ends the waiting connections, so that the test does not have to sit out their timeout.
+        close(silent)
+        await asking.value
+        XCTAssertNil(m.problem)
+        await leaving.value
     }
 
     /// Google and its database, stood in for on this computer. Skips the test without the emulator.

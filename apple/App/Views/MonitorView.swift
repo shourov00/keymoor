@@ -21,6 +21,7 @@ struct MonitorView: View {
         ZStack {
             if m.hub == nil { HubConnection() } else {
                 VStack(spacing: 0) {
+                    HubBar { picks = true }
                     PageTabs(all: [(.monitors, "Monitors"), (.notifications, "Notifications")] + (m.statusAddress == nil ? [] : [(.status, "Status Page")]), chosen: $part)
                     Page {
                         if let p = m.problem { Note("\(p.localizedDescription) What you see may be old; the hub itself goes on watching if it runs.", tone: .bad) { WorkButton("Try Again") { await m.tryAgain() } } }
@@ -30,6 +31,7 @@ struct MonitorView: View {
                         case .status: StatusPageSettings()
                         }
                     }
+                    .id(m.id)
                 }
             }
         }
@@ -39,15 +41,16 @@ struct MonitorView: View {
         .navigationDestination(item: $m.open) { id in
             if let one = m.list?.first(where: { $0.id == id }) { MonitorDetail(m: one, edit: { draft = .init(monitor: one.id, config: one.config) }).toolbarTitleDisplayMode(.inline).onPage() } else { Loading("Asking the hub…") }
         }
-        .onAppear { m.look() }.onDisappear { m.rest() }
+        .onAppear { app.monitors.look() }.onDisappear { app.monitors.rest() }
+        .onChange(of: m.id) { if part == .status { part = .monitors } }
         .sheet(item: $draft) { MonitorEditor(draft: $0) }
         .confirmationDialog("Delete “\(m.deleting?.config.name ?? "")”?", isPresented: Binding { m.deleting != nil } set: { if !$0 { m.deleting = nil } }, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { if let d = m.deleting { erase(d) } }
         } message: { Text(m.deleting.flatMap(host) == nil ? "Its history is deleted too. This cannot be undone." : "Its history is deleted, and the script is removed from the server over SSH.") }
         .sheet(isPresented: Binding { m.settingUp != nil } set: { if !$0 { m.settingUp = nil } }) { if let h = m.settingUp { WatchServerView(host: h) } }
-        .sheet(isPresented: Binding { m.installing != nil } set: { if !$0 { m.installing = nil } }) { if let h = m.installing { HubInstall(host: h) } }
+        .sheet(isPresented: Binding { m.installing != nil } set: { if !$0 { m.installing = nil } }, onDismiss: { app.hubs.endAdding() }) { if let h = m.installing { HubInstall(host: h) } }
         // One sheet after the other.
-        .sheet(isPresented: $picks) { ServerPicker { h in Task { try? await Task.sleep(for: .milliseconds(500)); m.settingUp = m.monitor(host: h) == nil ? h : nil; m.open = m.monitor(host: h)?.id } } }
+        .sheet(isPresented: $picks) { ServerPicker { h in Task { try? await Task.sleep(for: .milliseconds(500)); app.hubs.watch(h) } } }
     }
     private func host(_ m: Monitor) -> String? { m.config.kind == .server ? m.config.host.flatMap { app.library.host($0)?.id } : nil }
     private func erase(_ d: Monitor) {
@@ -106,6 +109,28 @@ struct MonitorView: View {
                 VStack(spacing: 8) { ForEach(all) { m in MonitorRow(m: m) { draft = .init(monitor: m.id, config: m.config) } } }
             }
         } else if app.monitors.problem == nil { Loading("Asking the hub…") }
+    }
+}
+
+private struct HubBar: View {
+    let add: () -> Void
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(app.hubs.connected) { m in
+                    let on = m === app.hubs.current
+                    Button { app.hubs.choose(m) } label: {
+                        HStack(spacing: 8) { ToneDot(tone: Tone(m.tone)); Text(m.title).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? Look.text : Look.textSoft).lineLimit(1) }
+                            .padding(.horizontal, 12).frame(minHeight: 30).background(on ? AnyShapeStyle(Look.hover) : AnyShapeStyle(.clear), in: .capsule).contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("hub-\(m.title)")
+                }
+                Button("Add Server…", systemImage: "plus", action: add).accessibilityIdentifier("add-monitor-server")
+            }
+            .padding(.horizontal, Look.side)
+        }
+        .padding(.top, 10)
     }
 }
 
