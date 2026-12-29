@@ -10,7 +10,6 @@ apple/*.xcodeproj/
 node_modules/
 build/
 hub-data/
-.claude/
 .playwright-mcp/
 apple/Config/Local.xcconfig
 .env
