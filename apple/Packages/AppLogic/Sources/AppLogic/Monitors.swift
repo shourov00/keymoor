@@ -67,6 +67,8 @@ public struct MonitorConfig: Codable, Equatable, Sendable {
     public var limits: MonitorLimits?
     /// A server also tells who logs in and how it is locked.
     public var security: Bool?
+    /// A server also tells when a container that ran stops or fails its health check.
+    public var containers: Bool?
 
     public init(_ kind: MonitorKind) {
         self.kind = kind
@@ -138,6 +140,15 @@ public struct Monitor: Decodable, Identifiable, Equatable, Sendable {
         public let memory: Memory
         public let load: [Double]
     }
+    public struct Container: Decodable, Equatable, Sendable {
+        public let name, state, status: String
+        public var isWrong: Bool { state == "running" ? status.contains("(unhealthy)") : ["exited", "dead", "restarting"].contains(state) }
+    }
+    /// `kind` is `list`, `missing` when the server has no Docker, or `closed` when it may not be asked.
+    public struct ContainerReport: Decodable, Equatable, Sendable {
+        public let kind: String
+        public let list: [Container]?
+    }
     public let id: Int
     public let config: MonitorConfig
     /// The secret part of the address that a job or a server calls.
@@ -151,7 +162,8 @@ public struct Monitor: Decodable, Identifiable, Equatable, Sendable {
     public let certificate: Certificate?
     public let facts: Facts?
     public let sample: Numbers?
-    private enum Keys: String, CodingKey { case id, token, state, since, reason, beats, troubles, day, month, certificate, facts, sample }
+    public let containerReport: ContainerReport?
+    private enum Keys: String, CodingKey { case id, token, state, since, reason, beats, troubles, day, month, certificate, facts, sample, containerReport }
     public init(from d: Decoder) throws {
         config = try .init(from: d)
         let c = try d.container(keyedBy: Keys.self)
@@ -166,6 +178,7 @@ public struct Monitor: Decodable, Identifiable, Equatable, Sendable {
         certificate = try c.decodeIfPresent(Certificate.self, forKey: .certificate)
         facts = try c.decodeIfPresent(Facts.self, forKey: .facts)
         sample = try c.decodeIfPresent(Numbers.self, forKey: .sample)
+        containerReport = try? c.decodeIfPresent(ContainerReport.self, forKey: .containerReport)
     }
     public enum Tone: Sendable { case none, ok, warn, bad }
     public var tone: Tone { state == .down ? .bad : !troubles.isEmpty || state == .unsure ? .warn : state == .up ? .ok : .none }

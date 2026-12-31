@@ -53,6 +53,8 @@ In every app you can see the load, memory and disks of several servers: put a hu
 
 Websites, ports, ping, DNS names, jobs that call in, and the load, memory and disks of a server. For a server it can also watch the security: a login from a new address, a login after many wrong tries, and changes to users, keys, open ports and a few system files. A small script on the server sends this once a minute; it runs as the administrator if you switch the security part on.
 
+It can also watch the Docker or Podman containers of a server: switch on **A container stops or is unhealthy** for that server. The script then sends the name and state of each container, and you hear when one that ran stops, keeps restarting or fails its health check. A container that never ran, or that was removed, is not missed. The script asks Docker as the user it runs as, so that user has to be in the `docker` group, or the security part has to be on. A script put on a server by an older version does not send containers: put it on the server again.
+
 It writes to you by email, Telegram, Slack, Discord, ntfy, webhook or a message in the browser.
 
 ## What the hub knows

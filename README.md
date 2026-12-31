@@ -203,7 +203,7 @@ The Security page then shows whether the agent runs and whether your Wazuh serve
 
 A small program on a server of yours keeps watching while your devices are off. The apps install it on a server for you, over SSH and with nothing open to the internet. The Windows, Linux and Android apps can also watch by themselves while they are open.
 
-- **Websites** (status, words on the page, certificate), **ports**, **ping**, **DNS names**, **jobs that call in** such as backups, and the **load and disks of a server**
+- **Websites** (status, words on the page, certificate), **ports**, **ping**, **DNS names**, **jobs that call in** such as backups, the **load and disks of a server**, and its **containers**: one that stops, keeps restarting or fails its health check
 - How often to look, how long to wait, how many failures count, when to remind you, and who is told, for each monitor
 - History, uptime over a year, a public status page, and quiet hours
 - Messages by email, Telegram, Slack, Discord, ntfy, webhook or in the browser

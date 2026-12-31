@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+**The monitor watches containers.** Switch on **A container stops or is unhealthy** for a server, and you hear when one of its Docker or Podman containers that ran stops, keeps restarting or fails its health check. The server's page on the Monitor tab lists its containers and their state. The hub has to be updated, and the script put on the server again. [How it works](docs/Web-and-monitor.md#what-it-can-watch).
+
 ## 0.14.0 (29 December 2026)
 
 **Monitoring several servers now works in every app.** Version 0.13.0 brought it to Mac, iPhone and iPad only. Now Windows, Linux and Android have it too: put a monitor on each server with **Add server…** on the Monitor page, and switch between them at the top. A dot shows how each one is doing, and the mark in the sidebar counts what is down on all of them. [How it works](docs/Web-and-monitor.md#from-the-app-without-a-name).

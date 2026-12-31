@@ -254,6 +254,7 @@ private struct MonitorDetail: View {
                     }
                 }
                 if let h { charts(h) } else { Loading("Reading the history…") }
+                if m.config.kind == .server, m.config.containers == true { containers }
                 if m.config.kind == .server { WatchedSecurity(m: m, host: host?.id) }
                 if let h { incidents(h) }
             }
@@ -326,6 +327,28 @@ private struct MonitorDetail: View {
     private func one(_ title: String, _ times: [Date], _ v: [Double], more: @escaping (Int) -> [(String, String)]) -> some View {
         TimeChart(title: title, times: times, series: [.init(name: "In use", color: Look.chart1, values: v)], format: Words.percent, max: 100, more: more)
     }
+    private var containers: some View {
+        Box("Containers") {
+            switch m.containerReport?.kind {
+            case nil: Text("Waiting for the server to send them, which takes up to two minutes. If nothing comes, its script is older than this setting: put it on the server again.").foregroundStyle(Look.textFaint)
+            case "missing": Text("Neither Docker nor Podman is on this server.").foregroundStyle(Look.textFaint)
+            case "closed": Text("The user the monitor runs as may not use Docker.").foregroundStyle(Look.textFaint)
+            default:
+                let list = m.containerReport?.list ?? []
+                if list.isEmpty { Text("There are no containers on this server.").foregroundStyle(Look.textFaint) } else {
+                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: Look.row) {
+                        ForEach(list, id: \.name) { c in
+                            GridRow {
+                                HStack(spacing: 6) { ToneDot(tone: c.isWrong ? .warn : c.state == "running" ? .ok : .none); Text(c.name).font(.callout.monospaced()).lineLimit(1) }
+                                Text(c.status.isEmpty ? c.state : c.status).foregroundStyle(Look.textSoft).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                    .font(.callout)
+                }
+            }
+        }
+    }
     private func incidents(_ h: MonitorHistory) -> some View {
         Box("What Happened") {
             if h.incidents.isEmpty { Text("Nothing went wrong so far.").foregroundStyle(Look.textFaint) } else {
@@ -333,7 +356,7 @@ private struct MonitorDetail: View {
                     ForEach(Array(h.incidents.enumerated()), id: \.offset) { _, i in
                         GridRow {
                             Text(Date(timeIntervalSince1970: i.began).formatted(date: .abbreviated, time: .shortened)).foregroundStyle(Look.textSoft).fixedSize()
-                            (Text(names[i.kind] ?? Words.sentence(i.kind)).bold() + Text("  " + Words.sentence(i.reason))).frame(maxWidth: .infinity, alignment: .leading)
+                            (Text(names[i.kind] ?? (i.kind.hasPrefix("container") ? "Container" : Words.sentence(i.kind))).bold() + Text("  " + Words.sentence(i.reason))).frame(maxWidth: .infinity, alignment: .leading)
                             if let e = i.ended { Text(Words.duration(e - i.began)).fixedSize() } else { Chip("Still", tone: i.kind == "down" ? .bad : .warn) }
                         }
                     }

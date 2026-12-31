@@ -84,6 +84,7 @@ export function MonitorEditor() {
           <h3 className="divide">Tell me when</h3>
           {([["cpu", "The processor is above (%)"], ["memory", "Memory is above (%)"], ["disk", "A disk is above (%)"]] as const).map(([k, label]) => <Input key={k} label={label} value={short(d.limits[k])} onChange={(v) => digits(v, (n) => n <= 100 && set({ limits: { ...d.limits, [k]: n } }))} inputMode="numeric" placeholder="Never" />)}
           <Input label="Processor and memory, for (minutes)" value={short(d.limits.minutes)} onChange={(v) => digits(v, (n) => n <= 60 && set({ limits: { ...d.limits, minutes: n } }))} inputMode="numeric" placeholder="1" hint="The average over this time counts, so short bursts do not wake you." />
+          <Switch label="A container stops or is unhealthy" hint="The server then also sends the names and states of its Docker or Podman containers. Only those that ran are missed." value={!!d.containers} onChange={(containers) => set({ containers })} />
         </>}
         {d.kind === "web" && <>
           <Fold name="What is right" summary={[d.expect, d.contains && `“${d.contains}”`, d.lacks && `not “${d.lacks}”`].filter(Boolean).join(", ")}>

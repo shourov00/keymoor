@@ -1,7 +1,7 @@
 import { ArrowLeft, BellOff, BellRing, CircleAlert, Copy, Ellipsis, Globe, HeartPulse, Network, Pause, Pencil, Play, Plus, Radar, RefreshCw, Server as ServerIcon, ShieldCheck, Signpost, SquareTerminal, Trash2, Activity, Unplug, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ago, attempt, bytes, closeDialog, confirm, copy, count, duration, find, openDialog, openMenu, report, title, toast, useItems } from "../app/core";
-import { checkNow, configOf, forgetServer, lookHere, monitors, refreshChannels, refreshMonitors, removeMonitor, saveMonitor, seen, seenAt, showMonitor, thisDevice, watchOf, watchServer, type Beat, type Monitor as Watched, type MonitorHistory, type MonitorTab, type SecurityWatch, type What } from "../app/monitors";
+import { checkNow, configOf, forgetServer, lookHere, monitors, refreshChannels, refreshMonitors, removeMonitor, saveMonitor, seen, seenAt, showMonitor, thisDevice, watchOf, watchServer, type Beat, type Container, type ContainerReport, type Monitor as Watched, type MonitorHistory, type MonitorTab, type SecurityWatch, type What } from "../app/monitors";
 import { here } from "../app/here";
 import { choose, remote, tryAgain, waitsNow, watcher, type Remote } from "../app/remote";
 import { server, showDashboard } from "../app/servers";
@@ -96,13 +96,14 @@ function SetUp({ host }: { host: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [security, setSecurity] = useState(true);
+  const [containers, setContainers] = useState(() => { const w = watchOf(host)?.monitor; return w?.kind === "server" && !!w.containers; });
   const go = async () => {
     setBusy(true);
     setError("");
     try {
       // What matters for security is mostly readable by the administrator only.
       if (security && !server(host).view.value.root && !(await server(host).setRoot(true))) return setBusy(false);
-      const id = await watchServer(host, address, security);
+      const id = await watchServer(host, address, security, containers);
       closeDialog();
       showMonitor(id);
       toast(`${title(h)} is being watched`, { kind: "ok" });
@@ -116,6 +117,7 @@ function SetUp({ host }: { host: string }) {
       <p>A small shell script is put on this server and runs every minute as <b>{h.username || "the user who logs in"}</b>. It sends how busy the processor, memory, disks and network are, and the server's name and system.</p>
       <p className="soft">It sends no logs, file names or passwords, and nobody can log in through it. Deleting the monitor removes the script again.</p>
       <Switch label="Watch its security too" hint="Runs as the administrator. Also sends who logged in and from where, the names of users, fingerprints of keys and open ports. You hear about a new login and about changes to users, keys, ports and the SSH server." value={security} onChange={setSecurity} />
+      <Switch label="Watch its containers too" hint="Also sends the names and states of its Docker or Podman containers. You hear when one that ran stops, keeps restarting or fails its health check." value={containers} onChange={setContainers} />
       <Input label="Your hub, as this server reaches it" value={address} onChange={set} mono error={error ? sentence(error) + "." : null} hint="Use the address with your domain once the hub runs on a machine of its own." />
       {local(address) && remote.value.at?.server !== host && !onThisComputer(host) && <p className="note warn"><CircleAlert size={18} aria-hidden /><span>This address means “this computer” to every machine, so {title(h)} would look for the hub on itself.</span></p>}
     </Dialog>
@@ -327,11 +329,12 @@ function Detail({ m }: { m: Watched }) {
         <Chart title="Answer time" height={190} times={h.points.map((p) => p.at)} format={ms} series={[{ name: "Average", color: "var(--chart-1)", values: h.points.map((p) => p.ms) }]}
           more={(i) => [["slowest", h.points[i].slowest === null ? "–" : ms(h.points[i].slowest!)], ["failed", `${h.points[i].down} of ${h.points[i].up + h.points[i].down}`]]} />
       )}
+      {m.kind === "server" && m.containers && <Containers report={m.container_report} host={host?.id} />}
       <SecurityOf m={m} host={host?.id} />
       {h && <section className="chart"><header><h3>What happened</h3></header>
         {!h.incidents.length ? <p className="faint small">Nothing went wrong so far.</p> : (
           <table className="table incidents"><thead><tr><th>When</th><th>What</th><th className="right">For</th></tr></thead>
-            <tbody>{h.incidents.map((i) => <tr key={`${i.kind}${i.began}`}><td className="nowrap num">{clock(i.began)}</td><td><span className={"dot " + (i.ended ? "" : i.kind === "down" ? "bad" : "warn")} /> <b>{what[i.kind] ?? i.kind}</b> <span className="soft">{sentence(i.reason)}</span></td><td className="right num nowrap">{i.ended ? duration(i.ended - i.began) : "still"}</td></tr>)}</tbody></table>
+            <tbody>{h.incidents.map((i) => <tr key={`${i.kind}${i.began}`}><td className="nowrap num">{clock(i.began)}</td><td><span className={"dot " + (i.ended ? "" : i.kind === "down" ? "bad" : "warn")} /> <b>{what[i.kind] ?? (i.kind.startsWith("container") ? "Container" : i.kind)}</b> <span className="soft">{sentence(i.reason)}</span></td><td className="right num nowrap">{i.ended ? duration(i.ended - i.began) : "still"}</td></tr>)}</tbody></table>
         )}</section>}
     </>
   );
@@ -352,6 +355,19 @@ function ServerCharts({ h }: { h: MonitorHistory }) {
       <Chart title="Fullest disk" max={100} format={percent} {...one("disk")} />
       <Chart title="Network" form="line" times={times} format={rate} series={[{ name: "In", color: "var(--chart-1)", values: n.map((x) => x.received) }, { name: "Out", color: "var(--chart-2)", values: n.map((x) => x.sent) }]} />
     </div>
+  );
+}
+function Containers({ report, host }: { report?: ContainerReport | null; host?: string }) {
+  const dot = (c: Container) => (c.state !== "running" ? (c.state === "exited" || c.state === "dead" || c.state === "restarting" ? "warn" : "") : c.status.includes("(unhealthy)") ? "warn" : "ok");
+  return (
+    <section className="chart"><header><h3>Containers</h3></header>
+      {!report ? <div className="row"><p className="faint small grow">Waiting for the server to send them, which takes up to two minutes. If nothing comes, its script is older than this setting: put it on the server again.</p>{host && <Button tight onClick={() => setUpServer(host)}>Put it on again</Button>}</div>
+        : report.kind === "missing" ? <p className="faint small">Neither Docker nor Podman is on this server.</p>
+        : report.kind === "closed" ? <p className="faint small">The user the monitor runs as may not use Docker.</p>
+        : !report.list.length ? <p className="faint small">There are no containers on this server.</p>
+        : <table className="table incidents"><thead><tr><th>Name</th><th>State</th></tr></thead>
+          <tbody>{report.list.map((c) => <tr key={c.name}><td className="mono cut">{c.name}</td><td><span className={"dot " + dot(c)} /> <span className="soft">{c.status || c.state}</span></td></tr>)}</tbody></table>}
+    </section>
   );
 }
 function CallHere({ m }: { m: Watched }) {

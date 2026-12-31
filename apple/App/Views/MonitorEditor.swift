@@ -59,7 +59,8 @@ struct MonitorEditor: View {
             limit("Memory is above (%)", \.memory)
             limit("A disk is above (%)", \.disk)
             Stepper("Processor and memory, for \(Words.count(c.limits?.minutes ?? 5, "minute"))", value: Binding { c.limits?.minutes ?? 5 } set: { c.limits?.minutes = $0 }, in: 1...60)
-        } header: { Text("Tell Me When") } footer: { Hint("The average over this time counts, so short bursts do not wake you. An empty field switches one off.") }
+            Toggle("A container stops or is unhealthy", isOn: Binding { c.containers ?? false } set: { c.containers = $0 })
+        } header: { Text("Tell Me When") } footer: { Hint("The average over this time counts, so short bursts do not wake you. An empty field switches one off. For containers the server also sends the names and states of its Docker or Podman containers, and only those that ran are missed.") }
     }
     private func limit(_ title: String, _ k: WritableKeyPath<MonitorLimits, Double>) -> some View {
         TextField(title, text: Binding { c.limits.map { $0[keyPath: k] == 0 ? "" : String(Int($0[keyPath: k])) } ?? "" } set: { if $0.isEmpty { c.limits?[keyPath: k] = 0 } else if let n = Int($0), (0...100).contains(n) { c.limits?[keyPath: k] = Double(n) } }, prompt: Text("Never")).numberKeys()

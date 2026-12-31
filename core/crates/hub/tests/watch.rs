@@ -247,14 +247,17 @@ async fn a_server_sends_its_numbers() {
     let tab = home.path().join("tab");
     std::fs::write(&tab, "5 4 * * * something else\n").unwrap();
     std::fs::write(bin.join("crontab"), format!("#!/bin/sh\nif [ \"$1\" = -l ]; then cat {0}; else cat > {0}.new; mv {0}.new {0}; fi\n", tab.display())).unwrap();
-    std::fs::set_permissions(bin.join("crontab"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::write(bin.join("docker"), "#!/bin/sh\nprintf 'web\\trunning\\tUp 1 minute\\n'\n").unwrap();
+    for f in ["crontab", "docker"] {
+        std::fs::set_permissions(bin.join(f), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
     let sh = |script: String| {
         let mut c = tokio::process::Command::new("/bin/sh");
         c.arg("-c").arg(script).env("HOME", home.path()).env("PATH", &path).env("NO_PROXY", "127.0.0.1").env("no_proxy", "127.0.0.1");
         async move { c.output().await.unwrap() }
     };
-    let (real, token) = s.add(json!({ "name": "real", "kind": "server", "every": 60 })).await;
+    let (real, token) = s.add(json!({ "name": "real", "kind": "server", "every": 60, "containers": true })).await;
     let url = format!("{}/api/agent/{token}", s.w.url);
     for _ in 0..2 {
         let o = sh(insight::install_agent(&url, true)).await;
@@ -264,6 +267,7 @@ async fn a_server_sends_its_numbers() {
     let m = s.monitor(real).await;
     assert!(m["sample"]["memory"]["total"].as_u64().unwrap() > 0 && !m["sample"]["volumes"].as_array().unwrap().is_empty(), "{m}");
     assert_eq!(m["sample"]["processes"], json!([]));
+    assert_eq!(m["container_report"]["list"][0]["name"], "web", "the second round has the containers the hub asked for");
     let lines = std::fs::read_to_string(&tab).unwrap();
     assert_eq!(lines.lines().count(), 2, "{lines}");
     let o = sh(insight::install_agent(&url.replace(&token, "wrong"), false)).await;
@@ -272,6 +276,44 @@ async fn a_server_sends_its_numbers() {
     assert!(sh(insight::remove_agent()).await.status.success());
     assert_eq!(std::fs::read_to_string(&tab).unwrap(), "5 4 * * * something else\n");
     assert!(!home.path().join(".config/hub-agent").exists());
+}
+
+#[tokio::test]
+async fn containers_that_stop_are_told() {
+    let (s, site) = (Seat::new().await, Site::new().await);
+    s.ask("POST", "/channels", json!({ "name": "Hook", "kind": "webhook", "url": format!("{}/hook", site.url) })).await;
+    let (id, token) = s.add(json!({ "name": "app-1", "kind": "server", "every": 60, "containers": true })).await;
+    let url = format!("{}/api/agent/{token}", s.w.url);
+    let send = |list: &str| s.w.http.post(&url).body(format!("@uptime\n1.0 1.0\n@end\n@containers\n{list}@end\n")).send();
+    let r = send("web\trunning\tUp 1 minute\ndb\trunning\tUp 1 minute\nonce\texited\tExited (0) 1 day ago\n").await.unwrap();
+    assert_eq!(r.text().await.unwrap(), "ok containers\n");
+    let m = s.monitor(id).await;
+    assert_eq!(m["container_report"]["list"].as_array().unwrap().len(), 3, "{m}");
+    assert_eq!(m["troubles"], json!([]), "one that never ran is not missed");
+
+    send("web\trunning\tUp 2 minutes (unhealthy)\ndb\texited\tExited (137) 5 seconds ago\nonce\texited\tExited (0) 1 day ago\n").await.unwrap();
+    wait("two warnings", || site.messages().len() == 2).await;
+    let mut titles: Vec<_> = site.messages().iter().map(|m| m["title"].as_str().unwrap().to_owned()).collect();
+    titles.sort();
+    assert_eq!(titles, ["app-1: db stopped", "app-1: web is unhealthy"]);
+    assert_eq!(s.monitor(id).await["troubles"].as_array().unwrap().len(), 2);
+
+    send("web\trunning\tUp 3 minutes (healthy)\n").await.unwrap();
+    wait("one is back", || site.messages().len() == 3).await;
+    assert_eq!(site.messages()[2]["title"], "app-1: web is healthy again");
+    assert_eq!(s.monitor(id).await["troubles"], json!([]), "a removed one is not missed");
+
+    send("closed\n").await.unwrap();
+    wait("the warning", || site.messages().len() == 4).await;
+    assert_eq!(site.messages()[3]["title"], "app-1: containers cannot be read");
+
+    let mut m = s.monitor(id).await;
+    m["containers"] = json!(false);
+    assert_eq!(s.ask("PUT", &format!("/monitors/{id}"), m).await.0, 204);
+    let r = send("").await.unwrap();
+    assert_eq!(r.text().await.unwrap(), "ok\n");
+    let m = s.monitor(id).await;
+    assert_eq!((&m["troubles"], &m["container_report"]), (&json!([]), &json!(null)));
 }
 
 #[tokio::test]
