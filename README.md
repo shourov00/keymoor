@@ -72,6 +72,7 @@ From 0.16.0 on, the apps say when a new version is out and install it themselves
 [Files](#files) ·
 [Dashboard](#dashboard) ·
 [Server logs](#server-logs) ·
+[Containers](#containers) ·
 [Security of a server](#security-of-a-server) ·
 [Wazuh](#wazuh) ·
 [Monitor](#monitor) ·
@@ -79,6 +80,7 @@ From 0.16.0 on, the apps say when a new version is out and install it themselves
 [Import and export](#import-and-export) ·
 [Sync](#sync) ·
 [Protecting the app](#protecting-the-app) ·
+[Updates](#updates) ·
 [Make it yours](#make-it-yours)
 
 ### Terminal
@@ -149,8 +151,7 @@ This is new. It was tested with Linux machines; the parts for a Mac or Windows m
 Read over SSH from any Linux server. Nothing gets installed.
 
 - Processor, memory, disks, network and processes, live; end a process that hangs
-- Services and containers, with start, stop and restart
-- A Containers tab: what each container uses, grouped by Compose project, and its logs live, or those of a whole project together, with JSON and `key=value` lines split into fields
+- Services and containers, with start, stop and restart, and [a tab of their own](#containers)
 - Logins and failed attempts over a day, a week or a month, by address and by name
 
 ### Server logs
@@ -163,6 +164,21 @@ Read over SSH from any Linux server. Nothing gets installed.
 - Only warnings or errors, a filter as you type, or a search through the whole log
 - Pause it, and save what you see
 - Requests, visitors, errors, most requested and slowest pages from the logs of nginx, Apache and Caddy
+
+### Containers
+
+<img src="docs/images/container-logs.png" alt="The logs of three containers of a Compose project together, each in its own colour, with JSON and key=value lines split into fields">
+
+Docker and Podman containers of a server, read over SSH like the rest of the dashboard.
+
+- The containers grouped by Compose project, with their state and health check; star the ones you look at often
+- What each one used of processor and memory over the last minutes, and its network and disk
+- The log of one container live, or the logs of a whole project together, each container in its own colour
+- Lines written as JSON or as `key=value` split into fields, nested ones with dots, such as `request.headers.Accept`
+- Only errors or warnings, only standard or error output, a filter as you type, or a search through the whole log; wrap, copy or download what you see
+- Start, stop and restart
+
+<img src="docs/images/containers.png" alt="Five containers of a server with their state, health check, processor and memory over the last minute">
 
 ### Security of a server
 
@@ -264,6 +280,17 @@ Hosts, groups, keys, snippets, themes and settings on all your devices. Everythi
 - A check for reused, weak and unused passwords and keys, Telnet, old algorithms and agent forwarding, and for passwords that leaked. Only five characters of a password's hash leave the device for that
 - An encrypted backup file
 - No account unless you sync, no usage data, no crash reports
+
+### Updates
+
+From 0.16.0 on, the apps say when a new version is out, and one button installs it and opens the app again.
+
+- Mac: the new app takes the place of the old one; **Keymoor > Check for Updates…** looks at once
+- Windows: the setup runs without questions
+- Linux: the .deb or .rpm through the package manager, which asks for your password; the .tar.gz in place
+- Android: the file goes to Android's installer
+- iPhone and iPad: only a notice, because you sign the new file with your Apple ID
+- Each download is checked against a list of the release's files, signed with the release key; anything else is thrown away
 
 ### Make it yours
 
