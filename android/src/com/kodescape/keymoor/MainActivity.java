@@ -34,6 +34,12 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> picked;
 
     @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (Installer.DONE.equals(i.getAction())) Installer.answered(this, i);
+    }
+
+    @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = new FrameLayout(this);

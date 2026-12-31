@@ -136,6 +136,7 @@ These four share their screens. They have terminals, files, snippets, keys, logs
 | Android: typing with corrections and suggestions of the keyboard | ● | |
 | Android: connections go on in the background, with a notification | ◐ | |
 | Files connect again by themselves after a sleep | ● | |
+| Updates itself: Windows silently, Linux through its package or in place, Android through its installer, Mac in place; iPhone and iPad only hear of it | ○ | The check of the signed list is tested; installing has not been tried on any system yet |
 
 ## Not there
 

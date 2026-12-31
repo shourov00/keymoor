@@ -43,4 +43,12 @@ build_apple() {
 
 sums() {
   (cd build/release && shasum -a 256 [Kk]eymoor* >SHA256SUMS && cat SHA256SUMS)
+  # Installed apps only take an update whose list is signed with the release key; see docs/Building.md.
+  local key
+  key=$(setting RELEASE_KEY)
+  if [ -n "$key" ]; then
+    cargo run -q --release --manifest-path core/Cargo.toml -p update --bin release-key -- sign "${key/#\~/$HOME}" build/release "$version"
+  else
+    echo "no RELEASE_KEY in .env: installed apps will not offer this version as an update" >&2
+  fi
 }

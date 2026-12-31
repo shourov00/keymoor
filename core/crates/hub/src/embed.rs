@@ -12,8 +12,13 @@ pub fn listen(port: u16) -> std::io::Result<TcpListener> {
     TcpListener::bind((Ipv4Addr::LOCALHOST, port))
 }
 
-/// Starts it on threads of its own and returns the address that signs the window in. `failed` is told if it ends.
-pub fn start(listener: TcpListener, data: PathBuf, web: PathBuf, failed: impl FnOnce(String) + Send + 'static) -> Result<String, String> {
+/// Starts it on threads of its own and returns the address that signs the window in. `version` is the app's,
+/// for its updates. `failed` is told if it ends.
+pub fn start(listener: TcpListener, data: PathBuf, web: PathBuf, version: &str, failed: impl FnOnce(String) + Send + 'static) -> Result<String, String> {
+    #[cfg(feature = "here")]
+    let _ = crate::here::update::VERSION.set(version.to_owned());
+    #[cfg(not(feature = "here"))]
+    let _ = version;
     if !web.join("index.html").is_file() {
         return Err(format!("Files are missing in {}. Install the app again.", web.display()));
     }

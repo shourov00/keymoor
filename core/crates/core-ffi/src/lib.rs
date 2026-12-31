@@ -17,6 +17,8 @@ mod sync;
 mod terminal;
 mod tools;
 mod tunnels;
+#[cfg(not(target_arch = "wasm32"))]
+mod update;
 
 pub use hub::{hub_build, Door, HttpAnswer, InstallEvents};
 #[cfg(not(target_arch = "wasm32"))]

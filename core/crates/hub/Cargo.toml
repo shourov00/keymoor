@@ -13,7 +13,7 @@ sqlcipher = ["rusqlite/bundled-sqlcipher"]
 # The hub itself encrypts nothing in its database.
 plain-sqlite = ["rusqlite/bundled"]
 # For an app that brings the page: what the page may do on this device. Off unless the app also sets `Config::app`.
-here = ["dep:net-ssh", "dep:import-core", "dep:windows-sys", "dep:secret-service", "dep:usb-keys"]
+here = ["dep:update", "dep:net-ssh", "dep:import-core", "dep:windows-sys", "dep:secret-service", "dep:usb-keys"]
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
@@ -36,6 +36,7 @@ tracing-subscriber = "0.3"
 insight.workspace = true
 net-ssh = { workspace = true, optional = true }
 import-core = { workspace = true, optional = true }
+update = { workspace = true, optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "system-proxy"] }
 hickory-resolver = "0.26"
 x509-parser = "0.18"

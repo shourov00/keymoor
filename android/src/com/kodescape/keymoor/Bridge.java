@@ -95,6 +95,12 @@ final class Bridge {
         return app.getResources().getConfiguration().fontScale;
     }
 
+    /** Hands the update that the hub downloaded to Android; see Installer. */
+    @JavascriptInterface
+    public String install(String path) {
+        return Installer.install(app, path);
+    }
+
     /** While something is open, Android leaves the app alone in the background. */
     @JavascriptInterface
     public void open(int connections) {

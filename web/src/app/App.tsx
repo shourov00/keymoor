@@ -21,6 +21,7 @@ import { here, lookHere } from "./here";
 import { leaves } from "./layout";
 import { countDown, followMessages, seen } from "./monitors";
 import { Palette } from "./Palette";
+import { UpdateBar } from "./Update";
 import { activeTab, askToClose, change, close, colorOf, connect, go, loadTerminals, moveTab, place, restore, sessions, showTab, tabs, type Section, type Session, type Tab } from "./sessions";
 import { Store, useStore } from "./store";
 import "./tunnels";
@@ -206,6 +207,7 @@ export function Overlays() {
       {dialog}
       <AskDialog />
       {ready && <Knock />}
+      {ready && <UpdateBar />}
       {c && (
         <Dialog title={c.title} onClose={() => c.done(false)} foot={<>
           <Button onClick={() => c.done(false)}>Cancel</Button>

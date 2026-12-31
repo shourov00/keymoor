@@ -489,3 +489,8 @@ dialog.palette { width: min(640px, calc(100vw - 24px)); margin-top: min(14dvh, 1
 .dashhead h1 + .cut { display: block; }
 @container (max-width: 760px) { .monitors li > button { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 150px) 66px; } .monitorms { display: none; } }
 @container (max-width: 520px) { .monitors li > button { grid-template-columns: 34px minmax(0, 1fr) 66px; row-gap: 6px; } .monitors li > button .beats { grid-column: 1 / -1; grid-row: 2; height: 16px; } .verdict { flex-wrap: wrap; } .verdict .beats { flex: 1 1 100%; } .thisdevice { flex-wrap: wrap; } .chart > .beats i:nth-child(-n + 45) { display: none; } }
+
+/* The app around the page has a newer version: Update.tsx. */
+.updatebar { position: fixed; z-index: 20; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(640px, calc(100vw - 24px)); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-large); box-shadow: var(--shadow); font-size: var(--type-small); animation: rise .2s ease-out; }
+.updatebar > svg { color: var(--accent); flex: none; }
+.updatebar a { color: var(--accent); white-space: nowrap; }
