@@ -78,6 +78,18 @@ final class TermView: SwiftTerm.TerminalView, TerminalSurface, TerminalViewDeleg
         }
     }
 
+    #if os(macOS)
+    // SwiftTerm follows the mouse across the whole window, also where search or a question lies on top of it.
+    private var isCovered: Bool {
+        guard let window, let root = window.contentView else { return false }
+        let point = window.mouseLocationOutsideOfEventStream
+        guard bounds.contains(convert(point, from: nil)), let hit = root.hitTest(root.superview?.convert(point, from: nil) ?? point) else { return false }
+        return !hit.isDescendant(of: self)
+    }
+    override func pointerCursor(modifiers: NSEvent.ModifierFlags) -> NSCursor { isCovered ? .arrow : super.pointerCursor(modifiers: modifiers) }
+    override func pointerShowsHand(overLink link: String, isExplicit: Bool) -> Bool { !isCovered && super.pointerShowsHand(overLink: link, isExplicit: isExplicit) }
+    #endif
+
     var size: PtySize {
         guard let d = terminalInputStateSnapshot()?.dimensions else { return .init(cols: 80, rows: 24, pixelWidth: 0, pixelHeight: 0) }
         return .init(cols: UInt16(clamping: d.cols), rows: UInt16(clamping: d.rows), pixelWidth: UInt16(clamping: Int(bounds.width)), pixelHeight: UInt16(clamping: Int(bounds.height)))
