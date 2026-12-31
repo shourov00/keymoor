@@ -1,8 +1,40 @@
 # Changelog
 
-## Not released yet
+## 0.15.0 (31 December 2026)
 
 **The monitor watches containers.** Switch on **A container stops or is unhealthy** for a server, and you hear when one of its Docker or Podman containers that ran stops, keeps restarting or fails its health check. The server's page on the Monitor tab lists its containers and their state. The hub has to be updated, and the script put on the server again. [How it works](docs/Web-and-monitor.md#what-it-can-watch).
+
+**A Containers tab on the dashboard.** Its sidebar lists the server's Docker or Podman containers by Compose project, with a dot for their state and a mark for their health check; star the ones you look at often. The overview shows how much processor and memory each one used over the last minutes. Pick a container to follow its log live, with its network, disk, processor and memory above it, or pick a project to read the logs of all its containers together, each in its own colour. Lines written as JSON or as `key=value` are split into fields, nested ones with dots, such as `request.headers.Accept`. Filter by level and by standard or error output, search the whole log, wrap long lines, copy or download what is shown.
+
+Both work in every app: Mac, Windows, Linux, Android, iPhone, iPad and the browser.
+
+Still a beta.
+
+| System | File |
+|---|---|
+| Mac, macOS 26 or later | `Keymoor-0.15.0.dmg` |
+| Windows 10 and 11, 64-bit | `Keymoor-0.15.0-Setup.exe` |
+| Debian, Ubuntu, Mint | `keymoor_0.15.0_amd64.deb`, or `arm64` |
+| Fedora | `keymoor-0.15.0-1.x86_64.rpm`, or `aarch64` |
+| Any other Linux | `Keymoor-0.15.0-linux-x86_64.tar.gz`, or `aarch64` |
+| Android 10 or later | `Keymoor-0.15.0.apk` |
+| iPhone and iPad, version 26 or later | `Keymoor-0.15.0.ipa`, which you sign with your own Apple ID |
+
+**To install:** none of the files has a paid signature, so most systems warn once. [The install guide](docs/Install.md) says what to press.
+
+**To update from 0.14.0 or 0.13.0:** install the new file over the old one. Your vault and the hub you use now stay. On a Mac, macOS may ask whether the new version may use the key in your Keychain: choose **Always Allow**.
+
+Known limits:
+
+- The Containers tab was tried in the browser against a test server with a stand-in for Docker. On Mac, iPhone and iPad it was built but not looked at, so [tell us](https://github.com/shourov00/keymoor/issues) if something is wrong. Podman was not tried.
+- Watching containers was tested with automatic tests on a throwaway Linux server.
+- Every hub has its own monitors and its own ways to tell people. A hub cannot report that its own server is down.
+- Signing in with a real Google account was tried on a Mac only. On the other systems it was tested with a stand-in for Google.
+- Everybody shares one free Firebase allowance. If it is used up, syncing pauses until the next day, and the app goes on working on each device.
+- Session logs do not sync through the shared project.
+- iPhone, iPad and Android were tried in simulators only. The Windows app was tried with Wine only, without seeing its window. The Fedora package has only been built.
+- The Mac, iPhone and iPad files cannot sync through iCloud and have no widgets. Both need Apple's paid signature.
+- Nobody outside the project has reviewed the encryption.
 
 ## 0.14.0 (29 December 2026)
 
