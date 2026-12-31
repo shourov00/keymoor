@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.16.0 (31 December 2026)
 
 **The app updates itself.** When a new version is out, a line at the bottom of the window says so. On a Mac, **Update and Restart** puts the new version in place of the old one and opens it; on Windows the setup runs without questions and opens the app again; on Linux the .deb or .rpm asks for your password, the .tar.gz needs none; on Android, **Update** hands the file to Android's installer. Every download is checked against a list signed with the key of Keymoor's releases, so a changed file is thrown away. The iPhone and iPad app says when a new version is out, but has to be signed again with your Apple ID, as before. Versions up to 0.15.0 cannot do this, so this version is the last one to install by hand. [Install guide](docs/Install.md).
 
