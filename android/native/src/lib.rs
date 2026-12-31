@@ -15,5 +15,5 @@ fn begin(env: &mut JNIEnv, data: &JString, web: &JString) -> Result<String, Stri
     let mut text = |s: &JString| env.get_string(s).map(String::from).map_err(|e| e.to_string());
     let (data, web) = (text(data)?, text(web)?);
     let listener = embed::listen(embed::PORT).map_err(|e| format!("Another app uses port {} on this device, which Keymoor needs. ({e})", embed::PORT))?;
-    embed::start(listener, data.into(), web.into(), |_| {})
+    embed::start(listener, data.into(), web.into(), env!("CARGO_PKG_VERSION"), |_| {})
 }

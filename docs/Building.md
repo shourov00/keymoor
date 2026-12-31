@@ -115,5 +115,23 @@ Everybody shares the project's [free allowance](https://firebase.google.com/docs
 
    ```sh
    git tag v0.15.0 && git push origin v0.15.0
-   gh release create v0.15.0 build/release/*eymoor* build/release/SHA256SUMS --title "Keymoor 0.15.0" --notes-file build/release/notes.md
+   gh release create v0.15.0 build/release/*0.15.0* build/release/SHA256SUMS build/release/update.json build/release/update.json.sig --title "Keymoor 0.15.0" --notes-file build/release/notes.md
    ```
+
+### The release key
+
+From 0.16.0 on, the Mac, Windows, Linux and Android apps update themselves, and the iPhone and iPad app says when a new version is out. They read `update.json` from the latest release, which lists each file with its size and SHA-256, and take it only if `update.json.sig` was made with the release key. The public half of that key is in `core/crates/update/release.pub` and is built into every app; an app built while that file is empty never offers an update.
+
+Make the key once, outside the repository, and back the file up somewhere safe. Without it, no installed app can be updated again, and a new key only works for apps installed after it:
+
+```sh
+cargo run --manifest-path core/Cargo.toml -p update --bin release-key -- new ~/keymoor-release.key
+```
+
+Commit the changed `release.pub`, and put `RELEASE_KEY=~/keymoor-release.key` into `.env`. Each `scripts/release-*.sh` then writes and signs `update.json` for the files of its version in `build/release`. To sign by hand:
+
+```sh
+cargo run --manifest-path core/Cargo.toml -p update --bin release-key -- sign ~/keymoor-release.key build/release 0.16.0
+```
+
+Android only installs an update that is signed with the same Android key as the installed app, so keep that key, `build/android/test.keystore` or your own, the same for every release.

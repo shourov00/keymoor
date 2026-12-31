@@ -194,6 +194,7 @@ struct WindowRoot: View {
                 } description: { Text(p) } actions: { Button("Try Again") { launcher.open(); make() } }
             } else { ProgressView() }
         }
+        .overlay(alignment: .bottom) { UpdateBanner() }
         .onAppear(perform: make)
         .onDisappear {
             if let window, let app = launcher.app { app.close(window) }
@@ -224,6 +225,7 @@ struct WindowRoot: View {
         window = w
         launcher.front = w
         launcher.start()
+        Updater.shared.start()
         app.restoreTabs(in: w)
         launcher.pendingLinks.forEach { launcher.handle($0, in: w) }
         launcher.pendingLinks = []
@@ -243,6 +245,13 @@ struct AppCommands: Commands {
         }
         #if os(iOS)
         CommandGroup(replacing: .appSettings) { items([.settings]) }
+        #endif
+        #if os(macOS)
+        if Updater.enabled {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Task { await Updater.shared.look(asked: true) } }
+            }
+        }
         #endif
         CommandGroup(after: .textEditing) {
             items([.palette])

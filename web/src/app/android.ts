@@ -7,6 +7,7 @@ export interface Bridge {
   open(terminals: number): void;
   look(light: boolean): void;
   textSize(): number;
+  install(path: string): string;
 }
 export const android = (window as { keymoorAndroid?: Bridge }).keymoorAndroid;
 

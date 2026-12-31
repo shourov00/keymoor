@@ -103,8 +103,23 @@ Section "${NAME}" Main
   ${EndIf}
 SectionEnd
 
+; The app starts the setup with /S /UPDATE: it then keeps the shortcuts as they were and opens the new version.
 Section "Shortcut on the desktop" Desktop
-  CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${EXE}"
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${If} ${Errors}
+    CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${EXE}"
+  ${EndIf}
+SectionEnd
+
+Section "-Open after an update"
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\${EXE}"'
+  ${EndIf}
 SectionEnd
 
 Section "un.${NAME}" UnMain

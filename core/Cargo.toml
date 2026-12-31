@@ -23,6 +23,7 @@ core-web = { path = "crates/core-web" }
 server = { path = "crates/server" }
 hub = { path = "crates/hub" }
 usb-keys = { path = "crates/usb-keys" }
+update = { path = "crates/update" }
 
 anyhow = "1"
 thiserror = "2"

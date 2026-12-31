@@ -55,6 +55,8 @@ None of the files carries a paid signature, so most systems ask once whether you
 - **Android:** open the APK and allow your browser or file manager to install apps.
 - **iPhone and iPad:** sign the file with your own Apple ID, with AltStore, SideStore or Sideloadly. The free ID has to renew it every 7 days.
 
+From 0.16.0 on, the apps say when a new version is out and install it themselves on Mac, Windows, Linux and Android. Each download is checked against a list signed with the release key.
+
 [The install guide](docs/Install.md) goes through every system step by step, with updating and removing.
 
 ## See it

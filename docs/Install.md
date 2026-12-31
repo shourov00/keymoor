@@ -37,7 +37,7 @@ xattr -dr com.apple.quarantine "/Applications/Keymoor.app"
 
 ### Updating
 
-Download the new version and replace the app in Applications. Your vault stays. macOS may ask whether the new version may use the key in your Keychain: enter your Mac's password and choose **Always Allow**. It asks because every unsigned version looks like a different app to it.
+From 0.16.0 on, a line at the bottom of the window says when a new version is out. **Update and Restart** downloads it, checks it, puts it in place of the old one and opens it; **Keymoor > Check for Updates…** looks at once. If the app is in a folder your account cannot change, it opens the new disk image instead, and you drag the app over the old one. Older versions: download the new one and replace the app in Applications. Your vault stays either way. macOS may ask whether the new version may use the key in your Keychain: enter your Mac's password and choose **Always Allow**. It asks because every unsigned version looks like a different app to it.
 
 ### What this edition does not have
 
@@ -57,7 +57,7 @@ You need Windows 10 or 11, 64-bit.
 
 The app shows its window with Microsoft Edge WebView2. Windows 11 has it, and so do most computers with Windows 10. If it is missing, the setup offers to open Microsoft's page, where it is free.
 
-**Updating:** run the newer setup. Your vault stays.
+**Updating:** from 0.16.0 on, the app says when a new version is out. **Update and restart** installs it without questions and opens it again. Before that, run the newer setup. Your vault stays.
 
 **Removing:** Settings, Apps, Installed apps, Keymoor. Your vault stays in `%LOCALAPPDATA%\Keymoor`; delete that folder if you do not need it any more.
 
@@ -88,7 +88,7 @@ It goes into `~/.local` and tells you if WebKitGTK is missing. On Arch the packa
 
 **Without a password for the vault**, or to stay unlocked for a while, the app needs the keyring of your desktop. GNOME, KDE and most others have one. Without any, install `gnome-keyring`, or type the vault's password at every start.
 
-**Updating:** install the newer file the same way. Your vault stays.
+**Updating:** from 0.16.0 on, the app says when a new version is out. With the .deb or .rpm, **Update and restart** asks for your password, because the system installs it; with the .tar.gz it needs none. Before that, install the newer file the same way. Your vault stays.
 
 **Removing:** `sudo apt remove keymoor`, `sudo dnf remove keymoor`, or `sh install.sh --remove`. Your vault stays in `~/.local/share/keymoor`; delete that folder if you do not need it any more.
 
@@ -102,7 +102,7 @@ You need Android 10 or later.
 
 Downloads from a server go to the Downloads folder.
 
-**Updating:** open the newer APK. Your vault stays.
+**Updating:** from 0.16.0 on, the app says when a new version is out, and **Update** hands it to Android. The first time, Android asks you to let Keymoor install apps; after that it only asks you to confirm, and on Android 12 or later not even that. Before that, open the newer APK. Your vault stays.
 
 **Removing:** like any app. This deletes the vault on the device, so make a backup first if you do not sync: Settings, Back up.
 
@@ -119,6 +119,8 @@ This works from a Mac or a Windows computer, without Xcode.
 3. On the device, trust your Apple ID under Settings, General, VPN & Device Management, and switch on Developer Mode under Settings, Privacy & Security. Then open the app.
 
 AltStore and SideStore renew the app by themselves when they can. Your data stays as long as you do not delete the app.
+
+**Updating:** from 0.16.0 on, the app says when a new version is out. It cannot install it itself, because the file has to be signed again with your Apple ID: open the new .ipa with the same tool.
 
 This edition has no iCloud sync, no Sign in with Apple, no widgets and no servers in the Files app. Sync works [by signing in with Google](Sync.md).
 

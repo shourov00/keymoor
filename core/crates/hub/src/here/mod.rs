@@ -7,6 +7,7 @@ mod keyring;
 mod termius;
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 mod usb;
+pub mod update;
 
 use crate::access::{random, User};
 use crate::{relay, watch, Error, Hub, Result};
@@ -31,7 +32,11 @@ use tokio::net::{TcpListener, TcpStream, UdpSocket};
 pub struct Here(Mutex<HashMap<String, TcpStream>>);
 
 pub fn routes() -> Router<Arc<Hub>> {
-    let r = Router::new().route("/here", get(info)).route("/here/cloud/{*to}", any(cloud)).route("/here/{what}", get(socket));
+    let r = Router::new()
+        .route("/here", get(info))
+        .route("/here/cloud/{*to}", any(cloud))
+        .route("/here/update", get(update::check).post(update::install))
+        .route("/here/{what}", get(socket));
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     let r = {
         use axum::routing::post;

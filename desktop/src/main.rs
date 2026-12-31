@@ -53,7 +53,7 @@ fn web() -> Result<PathBuf> {
 
 /// Starts the hub and returns the address that signs the window in.
 fn serve(listener: TcpListener) -> Result<String> {
-    Ok(start(listener, data()?.join("hub"), web()?, |why| {
+    Ok(start(listener, data()?.join("hub"), web()?, env!("CARGO_PKG_VERSION"), |why| {
         system::complain(NAME, &why);
         std::process::exit(1);
     })?)
