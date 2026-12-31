@@ -13,7 +13,7 @@ export type What =
   | { kind: "ping"; host: string }
   | { kind: "dns"; host: string; record: string; server: string; expect: string }
   | { kind: "heartbeat"; grace: number }
-  | { kind: "server"; limits: { cpu: number; memory: number; disk: number; minutes: number }; host: string | null; security?: boolean };
+  | { kind: "server"; limits: { cpu: number; memory: number; disk: number; minutes: number }; host: string | null; security?: boolean; containers?: boolean };
 export type MonitorConfig = { name: string; every: number; timeout: number; tries: number; remind: number; channels: number[] | null; paused: boolean; quiet_until: number } & What;
 export type MonitorState = "waiting" | "up" | "unsure" | "down" | "paused";
 /** When, 0 down 1 up 2 not sure, milliseconds. */
@@ -31,7 +31,10 @@ export type Monitor = MonitorConfig & {
   certificate: { until: number; issuer: string } | null;
   facts: ServerFacts | null;
   sample: Sample | null;
+  container_report?: ContainerReport | null;
 };
+export interface Container { name: string; state: string; status: string }
+export type ContainerReport = { kind: "list"; list: Container[] } | { kind: "missing" } | { kind: "closed" };
 export interface Point { at: number; up: number; down: number; ms: number | null; slowest: number | null }
 export interface Numbers { at: number; cpu: number; cpu_top: number; memory: number; memory_top: number; disk: number; load: number; received: number; sent: number }
 export interface Incident { kind: string; reason: string; began: number; ended: number | null }
@@ -148,12 +151,12 @@ export function watchOf(host: string): { at: Remote | null; monitor: Monitor } |
   }
 }
 /** Puts the reporter on a server over SSH. `address` is the hub as the server reaches it. */
-export async function watchServer(host: string, address: string, security: boolean): Promise<number> {
+export async function watchServer(host: string, address: string, security: boolean, containers: boolean): Promise<number> {
   if (!monitors.value.list) await refreshMonitors();
   const old = monitorOf(host);
-  if (old?.kind === "server" && !!old.security !== security) await saveMonitor(old.id, { ...configOf(old), security } as MonitorConfig);
+  if (old?.kind === "server" && (!!old.security !== security || !!old.containers !== containers)) await saveMonitor(old.id, { ...configOf(old), security, containers } as MonitorConfig);
   const { id, token } = old ?? (await saveMonitor(null, {
-    kind: "server", host, security, limits: { cpu: 90, memory: 90, disk: 90, minutes: 5 }, name: title(find("host", host)!.value), every: 60, timeout: 10, tries: 1, remind: 0, channels: null, paused: false, quiet_until: 0,
+    kind: "server", host, security, containers, limits: { cpu: 90, memory: 90, disk: 90, minutes: 5 }, name: title(find("host", host)!.value), every: 60, timeout: 10, tries: 1, remind: 0, channels: null, paused: false, quiet_until: 0,
   }));
   try {
     await (await server(host).link()).report(`${address.trim().replace(/\/+$/, "")}/api/agent/${token}`, security);

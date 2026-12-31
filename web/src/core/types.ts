@@ -345,11 +345,13 @@ export interface Sample {
   connections: number;
   logged_in: string[];
 }
-export type LogSource = { type: "journal" } | { type: "kernel" } | { type: "service"; name: string } | { type: "file"; path: string } | { type: "container"; name: string };
+export type LogSource = { type: "journal" } | { type: "kernel" } | { type: "service"; name: string } | { type: "file"; path: string } | { type: "container"; name: string } | { type: "containers"; names: string[] };
 export interface LogPlace { source: LogSource; size: number | null; modified: number | null; readable: boolean; web: boolean }
 export interface LogPlaces { places: LogPlace[]; incomplete: boolean }
 export type LogLevel = "error" | "warning" | "info" | "debug";
-export interface LogLine { at: number | null; level: LogLevel; program: string | null; text: string }
+/** `text` is false for numbers, truth values and lists, which are written as JSON. */
+export interface LogField { key: string; value: string; text: boolean }
+export interface LogLine { at: number | null; level: LogLevel; program: string | null; text: string; fields: LogField[]; container: string | null; stream: "out" | "err" | null }
 export interface Count { name: string; count: number }
 export interface PageUse { path: string; count: number; errors: number; bytes: number; typical: number | null; slow: number | null }
 export interface WebReport {
@@ -364,6 +366,11 @@ export interface LoginReport {
 }
 export interface Service { name: string; description: string; state: string; detail: string; enabled: boolean | null }
 export interface Container { id: string; name: string; image: string; state: string; status: string; ports: string; project: string; cpu: number | null; memory: string }
+export interface ContainerUse {
+  id: string; name: string; image: string; state: string; status: string; health: "healthy" | "unhealthy" | "starting" | null; ports: string; project: string; service: string; created: number | null;
+  cpu: number | null; memory: number | null; memory_limit: number | null; received: number | null; sent: number | null; read: number | null; written: number | null;
+}
+export interface ContainerHost { engine: string; version: string; cpus: number; memory: number; containers: ContainerUse[]; closed: boolean }
 export interface OpenPort { protocol: string; address: string; port: number; program: string; public: boolean }
 export interface Inventory { services: Service[]; has_services: boolean; containers: Container[]; has_containers: boolean; containers_closed: boolean; ports: OpenPort[] }
 /** `problem` says why the monitor cannot be put on this server. */

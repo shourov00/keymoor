@@ -6,11 +6,12 @@ import Observation
 public typealias ServerProcess = CoreKit.Process
 
 public enum DashboardPage: String, CaseIterable, Sendable, Identifiable {
-    case overview, logs, web, logins, services, security
+    case overview, containers, logs, web, logins, services, security
     public var id: String { rawValue }
     public var title: String {
         switch self {
         case .overview: "Overview"
+        case .containers: "Containers"
         case .logs: "Logs"
         case .web: "Web Traffic"
         case .logins: "Logins"
@@ -46,8 +47,17 @@ public final class ServerWatch: Identifiable {
     @ObservationIgnored private var lookers = 0
     @ObservationIgnored private var tries = 0
     @ObservationIgnored private var later: Task<Void, Never>?
+    @ObservationIgnored private var engine: ContainerWatch?
 
     init(app: AppModel, host: String) { (self.app, id) = (app, host) }
+
+    /// Kept while the app runs, so that its numbers of the last minutes are there when the page opens again.
+    public var containers: ContainerWatch {
+        if let engine { return engine }
+        let e = ContainerWatch(self)
+        engine = e
+        return e
+    }
 
     public var inspector: Inspector {
         if let link { return link }
@@ -152,8 +162,11 @@ public final class LogReader {
         stop()
         run += 1
         (state, lines, waiting, problem) = (.opening, [], [], "")
-        watch = server.inspector.followLog(source: source, lines: 500, events: Events(self, run))
+        let many = if case .containers = source { true } else { false }
+        watch = server.inspector.followLog(source: source, lines: many ? 200 : 500, events: Events(self, run))
     }
+    /// Only from the screen: the log stays as it is.
+    public func clear() { (lines, waiting, search) = ([], [], nil) }
     public func stop() {
         run += 1
         watch?.stop()

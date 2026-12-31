@@ -134,7 +134,7 @@ private struct InventoryView: View {
     }
     private func menu(_ name: String, isContainer: Bool, on: Bool, log: LogSource) -> some View {
         Menu {
-            Button("Show Its Log", systemImage: "text.book.closed") { (window.dashboardLog, window.dashboardPage) = (log, .logs) }
+            Button("Show Its Log", systemImage: "text.book.closed") { (window.dashboardLog, window.dashboardPage) = (log, isContainer ? .containers : .logs) }
             Divider()
             if on {
                 Button("Restart…", systemImage: "arrow.clockwise") { asks = .init(isContainer: isContainer, name: name, action: .restart) }

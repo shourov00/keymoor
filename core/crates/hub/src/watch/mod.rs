@@ -1,6 +1,7 @@
 //! Servers are never logged in to from here: they send their numbers themselves.
 
 mod check;
+mod containers;
 mod guard;
 mod notify;
 mod push;
@@ -85,6 +86,9 @@ pub enum What {
         host: Option<String>,
         #[serde(default)]
         security: bool,
+        /// Tells when a container that ran stops or fails its health check.
+        #[serde(default)]
+        containers: bool,
     },
 }
 /// Its fields and those of [`What`] are one object in JSON, so no name may be in both.
@@ -172,6 +176,7 @@ struct Live {
     facts: Option<ServerFacts>,
     sample: Option<Sample>,
     guessing: HashMap<String, (u64, i64)>,
+    containers: containers::Containers,
     _task: Option<Task>,
     wake: Arc<Notify>,
 }
@@ -293,8 +298,8 @@ impl Hub {
         // One that calls is given its whole time again after the hub was away.
         let heard = if last.is_some() || down.is_some() { now() } else { 0 };
         let task = (!m.paused).then(|| Task(tokio::spawn(run(Arc::downgrade(self), id, m.clone(), wake.clone(), delay)).abort_handle()));
-        let (certificate, sampler, facts, sample, guessing) = old.map_or_else(Default::default, |mut o| (o.certificate.take(), std::mem::take(&mut o.sampler), o.facts.take(), o.sample.take(), std::mem::take(&mut o.guessing)));
-        live.insert(id, Live { config: m, state, since, reason, fails: 0, heard, certificate, sampler, facts, sample, guessing, _task: task, wake });
+        let (certificate, sampler, facts, sample, guessing, containers) = old.map_or_else(Default::default, |mut o| (o.certificate.take(), std::mem::take(&mut o.sampler), o.facts.take(), o.sample.take(), std::mem::take(&mut o.guessing), std::mem::take(&mut o.containers)));
+        live.insert(id, Live { config: m, state, since, reason, fails: 0, heard, certificate, sampler, facts, sample, guessing, containers, _task: task, wake });
         Ok(())
     }
 
@@ -570,6 +575,7 @@ async fn list(_: access::User, Of(hub): App) -> Result<Json<Value>> {
             m["certificate"] = json!(l.certificate);
             m["facts"] = json!(l.facts);
             m["sample"] = json!(l.sample);
+            m["container_report"] = json!(l.containers.report);
         }
         out.push(m);
     }
@@ -698,10 +704,13 @@ async fn beat(Of(hub): App, Path(token): Path<String>) -> Result<&'static str> {
 }
 async fn agent(Of(hub): App, Path(token): Path<String>, body: axum::body::Bytes) -> Result<&'static str> {
     let done = beat(Of(hub.clone()), Path(token.clone())).await?;
-    if done == "ok\n" {
-        hub.numbers(hub.by_token(&token)?, &body)?;
+    if done != "ok\n" {
+        return Ok(done);
     }
-    Ok(done)
+    let id = hub.by_token(&token)?;
+    hub.numbers(id, &body)?;
+    hub.containers(id, &body)?;
+    Ok(if hub.wants_containers(id) { "ok containers\n" } else { done })
 }
 
 async fn channels(_: access::User, Of(hub): App) -> Result<Json<Value>> {

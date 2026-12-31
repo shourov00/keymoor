@@ -274,6 +274,7 @@ impl Inspector {
     async fn follow(&self, source: &LogSource, lines: u32, events: &dyn LogEvents, mut speed: watch::Receiver<Speed>) -> Result<()> {
         let (at, zone) = self.clock().await?;
         let reader = LineReader::new(at, zone);
+        let tagged = source.is_tagged();
         let mut s = self.begin(&follow_log(source, lines), self.rights()).await?;
         let (mut cut, mut err) = (Lines::default(), Lines::default());
         let mut last = String::new();
@@ -288,7 +289,7 @@ impl Inspector {
             match output {
                 Some(ExecOutput::Out(d)) => {
                     let mut all = vec![];
-                    cut.feed(&d, |l| all.push(reader.read(l)));
+                    cut.feed(&d, |l| all.push(if tagged { reader.read_tagged(l) } else { reader.read(l) }));
                     if !all.is_empty() {
                         events.lines(all);
                     }
@@ -299,7 +300,7 @@ impl Inspector {
                 }),
                 None => {
                     if let Some(rest) = cut.rest() {
-                        events.lines(vec![reader.read(&rest)]);
+                        events.lines(vec![if tagged { reader.read_tagged(&rest) } else { reader.read(&rest) }]);
                     }
                     return if last.is_empty() { fail("the log ended") } else { problem(&last) };
                 }
@@ -374,7 +375,12 @@ impl Inspector {
                 return problem(&f.err);
             }
             let reader = LineReader::new(at, zone);
-            Ok(f.text().lines().map(|l| reader.read(l)).collect())
+            let mut found: Vec<LogLine> = f.text().lines().map(|l| if source.is_tagged() { reader.read_tagged(l) } else { reader.read(l) }).collect();
+            if source.is_tagged() {
+                // Each container was searched on its own.
+                found.sort_by(|a, b| a.at.unwrap_or(0.0).total_cmp(&b.at.unwrap_or(0.0)));
+            }
+            Ok(found)
         })
         .await
     }
@@ -412,6 +418,10 @@ impl Inspector {
 
     pub async fn inventory(self: Arc<Self>) -> Result<Inventory> {
         run(async move { Ok(inventory(&self.output(TAKE_INVENTORY, self.rights()).await?.text())) }).await
+    }
+    /// The containers with what each uses now. Takes a second or two: the engine measures first.
+    pub async fn containers(self: Arc<Self>) -> Result<ContainerHost> {
+        run(async move { Ok(container_host(&self.output(TAKE_CONTAINERS, self.rights()).await?.text())) }).await
     }
     pub async fn change_service(self: Arc<Self>, name: String, action: PowerAction) -> Result<()> {
         run(async move { self.output(&change_service(&name, action), self.rights()).await?.check().map(drop) }).await

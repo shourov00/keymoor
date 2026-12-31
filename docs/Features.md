@@ -80,6 +80,7 @@ Linux servers, over SSH. Nothing gets installed.
 | Web traffic from access logs | ● | nginx, Apache, Caddy |
 | Logins and failed attempts | ● | |
 | Services and containers, starting and stopping them | ◐ | |
+| Containers tab: use of each container, logs of one or of a whole Compose project together, JSON and `key=value` lines split into fields | ◐ | The reading of Docker and of lines is tested; the web screens were tried against a stand-in for Docker, the Apple ones only built |
 
 ## Security of a server
 

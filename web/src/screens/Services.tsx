@@ -35,7 +35,7 @@ export function Services({ s }: { s: Server }) {
   };
   const menu = (what: "service" | "container", name: string, on: boolean, log: LogSource) => (e: React.MouseEvent) =>
     openMenu(menuAt(e, [
-      { label: "Show its log", icon: ScrollText, action: () => dash.set({ tab: "logs", source: log }) },
+      { label: "Show its log", icon: ScrollText, action: () => dash.set({ tab: log.type === "container" ? "containers" : "logs", source: log }) },
       null,
       ...(on ? [{ label: "Restart", icon: RotateCw, action: () => void act(what, name, "restart") }, { label: "Stop", icon: Square, danger: true, action: () => void act(what, name, "stop") }] : [{ label: "Start", icon: Play, action: () => void act(what, name, "start") }]),
     ]));

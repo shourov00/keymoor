@@ -5,7 +5,7 @@ import { askInDialog, core, find, report, title, toast } from "./core";
 import { go, place } from "./sessions";
 import { Store } from "./store";
 
-export type DashTab = "overview" | "logs" | "web" | "logins" | "services" | "security";
+export type DashTab = "overview" | "containers" | "logs" | "web" | "logins" | "services" | "security";
 export const dash = new Store<{ host: string | null; tab: DashTab; source: LogSource | null }>({ host: null, tab: "overview", source: null });
 
 export interface ServerView {

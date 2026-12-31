@@ -85,6 +85,7 @@ private struct ServerPage: View {
             }
             switch window.dashboardPage {
             case .overview: Overview(server: server)
+            case .containers: ContainersPage(server: server)
             case .logs: LogPage(server: server)
             case .web: WebPage(server: server)
             case .logins: LoginPage(server: server)
