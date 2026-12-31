@@ -47,7 +47,8 @@ sums() {
   local key
   key=$(setting RELEASE_KEY)
   if [ -n "$key" ]; then
-    cargo run -q --release --manifest-path core/Cargo.toml -p update --bin release-key -- sign "${key/#\~/$HOME}" build/release "$version"
+    # release-android.sh exports linker flags for Android, which break a program built for this computer.
+    env -u RUSTFLAGS cargo run -q --release --manifest-path core/Cargo.toml -p update --bin release-key -- sign "${key/#\~/$HOME}" build/release "$version"
   else
     echo "no RELEASE_KEY in .env: installed apps will not offer this version as an update" >&2
   fi
