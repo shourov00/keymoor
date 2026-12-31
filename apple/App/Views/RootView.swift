@@ -354,6 +354,7 @@ struct PaletteView: View {
     @Environment(WindowModel.self) private var window
     @State private var query = ""
     @State private var chosen = 0
+    @State private var hovered: PaletteItem.ID?
     var body: some View {
         let items = window.palette(query)
         ZStack(alignment: .top) {
@@ -373,7 +374,7 @@ struct PaletteView: View {
                                 if query.isEmpty, i == 0 || items[i - 1].group != item.group {
                                     Text(item.group.title).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 8)
                                 }
-                                row(item, on: i == chosen).id(item.id).onTapGesture { chosen = i; run(items) }
+                                row(item, on: i == chosen).id(item.id).onHover { hovered = $0 ? item.id : hovered == item.id ? nil : hovered }.onTapGesture { chosen = i; run(items) }
                                     .actsAsButton { chosen = i; run(items) }.accessibilityAddTraits(i == chosen ? .isSelected : [])
                             }
                         }
@@ -406,7 +407,7 @@ struct PaletteView: View {
             if let s = i.shortcut { Text(s).font(.callout).foregroundStyle(quiet) }
         }
         .padding(.horizontal, 10).frame(height: rowHeight)
-        .background(on ? AnyShapeStyle(Look.hover) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
+        .background(on ? AnyShapeStyle(Look.hover) : hovered == i.id ? AnyShapeStyle(Look.hover.opacity(0.5)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
         .foregroundStyle(Look.text)
         .contentShape(.rect)
     }
