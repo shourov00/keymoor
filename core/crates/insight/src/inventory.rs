@@ -190,6 +190,137 @@ impl PowerAction {
         }
     }
 }
+/// One container with what it uses now, for watching them all like a dashboard.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct ContainerUse {
+    pub id: String,
+    pub name: String,
+    pub image: String,
+    pub state: String,
+    pub status: String,
+    /// `healthy`, `unhealthy` or `starting`, if it has a health check.
+    pub health: Option<String>,
+    pub ports: String,
+    /// Compose project and service; empty without Compose.
+    pub project: String,
+    pub service: String,
+    /// Unix seconds.
+    pub created: Option<f64>,
+    /// Percent of one processor, while running.
+    pub cpu: Option<f64>,
+    /// Bytes.
+    pub memory: Option<u64>,
+    pub memory_limit: Option<u64>,
+    /// Bytes since it started.
+    pub received: Option<u64>,
+    pub sent: Option<u64>,
+    pub read: Option<u64>,
+    pub written: Option<u64>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct ContainerHost {
+    /// `docker` or `podman`; empty when neither is there.
+    pub engine: String,
+    pub version: String,
+    pub cpus: u32,
+    pub memory: u64,
+    pub containers: Vec<ContainerUse>,
+    /// This user may not ask the engine.
+    pub closed: bool,
+}
+
+pub const TAKE_CONTAINERS: &str = r#"exec 2>/dev/null
+export LC_ALL=C PATH="$PATH:/usr/sbin:/sbin"
+c=$(command -v docker) || c=$(command -v podman) || exit 0
+echo "@engine ${c##*/}"
+case $c in
+  *podman*) p='	'; echo "@version $($c version --format '{{.Client.Version}}')"; echo "@size $($c info --format '{{.Host.CPUs}} {{.Host.MemTotal}}')" ;;
+  *) p='{{.Label "com.docker.compose.project"}}	{{.Label "com.docker.compose.service"}}'; echo "@version $($c version --format '{{.Server.Version}}')"; echo "@size $($c info --format '{{.NCPU}} {{.MemTotal}}')" ;;
+esac
+echo "@list"
+$c ps -a --format "{{.ID}}	{{.Names}}	{{.Image}}	{{.State}}	{{.Status}}	{{.Ports}}	{{.CreatedAt}}	$p" || { echo "@closed"; exit 0; }
+echo "@use"; $c stats --no-stream --format "{{.Name}}	{{.CPUPerc}}	{{.MemUsage}}	{{.NetIO}}	{{.BlockIO}}""#;
+
+/// `1.5GiB`, `12.3kB`, `0B`: as the engine writes sizes.
+fn size(s: &str) -> Option<u64> {
+    let s = s.trim();
+    let at = s.find(|c: char| !(c.is_ascii_digit() || c == '.'))?;
+    let n: f64 = s[..at].parse().ok()?;
+    let unit = match s[at..].trim() {
+        "B" => 1.0,
+        "kB" | "KB" => 1e3,
+        "MB" => 1e6,
+        "GB" => 1e9,
+        "TB" => 1e12,
+        "KiB" => 1024.0,
+        "MiB" => 1024.0 * 1024.0,
+        "GiB" => 1024.0 * 1024.0 * 1024.0,
+        "TiB" => 1024f64.powi(4),
+        _ => return None,
+    };
+    Some((n * unit).round() as u64)
+}
+fn pair(s: &str) -> (Option<u64>, Option<u64>) {
+    s.split_once(" / ").map_or((None, None), |(a, b)| (size(a), size(b)))
+}
+
+pub fn container_host(text: &str) -> ContainerHost {
+    let clock = crate::time::Clock { now: 0.0, offset: 0 };
+    let mut out = ContainerHost::default();
+    let mut section = "";
+    for l in text.lines() {
+        if let Some(s) = l.strip_prefix('@') {
+            let (name, rest) = s.split_once(' ').unwrap_or((s, ""));
+            match name {
+                "engine" => out.engine = rest.into(),
+                "version" => out.version = rest.trim().into(),
+                "size" => {
+                    let mut w = rest.split_whitespace();
+                    out.cpus = w.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+                    out.memory = w.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+                }
+                "closed" => out.closed = true,
+                _ => {}
+            }
+            section = name;
+            continue;
+        }
+        let t: Vec<&str> = l.split('\t').collect();
+        match section {
+            "list" if t.len() >= 7 => {
+                let status = t[4].to_owned();
+                let health = ["unhealthy", "healthy", "health: starting"].iter().find(|h| status.contains(&format!("({h})"))).map(|h| h.trim_start_matches("health: ").to_owned());
+                out.containers.push(ContainerUse {
+                    id: t[0].into(),
+                    name: t[1].into(),
+                    image: t[2].into(),
+                    state: t[3].to_lowercase(),
+                    status,
+                    health,
+                    ports: t[5].into(),
+                    created: clock.iso(t[6]).map(|c| c.0),
+                    project: t.get(7).copied().unwrap_or_default().into(),
+                    service: t.get(8).copied().unwrap_or_default().into(),
+                    ..Default::default()
+                });
+            }
+            "use" if t.len() >= 5 => {
+                if let Some(c) = out.containers.iter_mut().find(|c| c.name == t[0]) {
+                    c.cpu = t[1].trim_end_matches('%').parse().ok();
+                    (c.memory, c.memory_limit) = pair(t[2]);
+                    (c.received, c.sent) = pair(t[3]);
+                    (c.read, c.written) = pair(t[4]);
+                }
+            }
+            _ => {}
+        }
+    }
+    out.containers.sort_by(|a, b| (&a.project, &a.name).cmp(&(&b.project, &b.name)));
+    out
+}
+
 pub fn change_service(name: &str, action: PowerAction) -> String {
     format!("systemctl --no-ask-password {} -- {}", action.word(), quote(name))
 }
@@ -218,6 +349,22 @@ mod tests {
         let raw = inventory("@ports\n@sockets\n  sl  local_address rem_address   st\n   0: 0100007F:1F90 00000000:0000 0A 0\n   1: 00000000:0016 00000000:0000 0A 0\n   2: 0100007F:1F91 0100007F:0016 01 0\n   0: 00000000000000000000000001000000:0050 0:0 0A 0\n");
         assert_eq!(raw.ports.iter().map(|p| (p.address.as_str(), p.port, p.public)).collect::<Vec<_>>(), [("0.0.0.0", 22, true), ("::1", 80, false), ("127.0.0.1", 8080, false)]);
         assert!(!inventory("@containers\n@closed\n").has_services);
+    }
+    #[test]
+    fn reads_containers_and_their_use() {
+        let h = container_host(
+            "@engine docker\n@version 29.5.3\n@size 2 1987654321\n@list\n\
+             abc\tweb\tnginx\trunning\tUp 3 hours (healthy)\t0.0.0.0:80->80/tcp\t2026-12-31 10:00:00 +0000 UTC\tshop\tweb\n\
+             def\tdb\tpostgres:18\texited\tExited (0) 2 days ago\t\t2026-12-29 10:00:00 +0100 CET\tshop\tdb\n\
+             @use\nweb\t1.50%\t50MiB / 1.851GiB\t1.2kB / 3.4MB\t0B / 8.19kB\n",
+        );
+        assert_eq!((h.engine.as_str(), h.version.as_str(), h.cpus, h.memory, h.closed), ("docker", "29.5.3", 2, 1_987_654_321, false));
+        let web = &h.containers[1];
+        assert_eq!((web.name.as_str(), web.health.as_deref(), web.service.as_str(), web.created), ("web", Some("healthy"), "web", Some(1_798_711_200.0)));
+        assert_eq!((web.cpu, web.memory, web.received, web.sent, web.read, web.written), (Some(1.5), Some(52_428_800), Some(1200), Some(3_400_000), Some(0), Some(8190)));
+        assert_eq!((h.containers[0].name.as_str(), h.containers[0].cpu, h.containers[0].created), ("db", None, Some(1_798_534_800.0)));
+        assert_eq!(container_host("").engine, "");
+        assert!(container_host("@engine podman\n@list\n@closed\n").closed);
     }
     #[test]
     fn names_cannot_become_commands() {

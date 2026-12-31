@@ -17,7 +17,7 @@ pub use agent::{install_agent, remove_agent};
 pub use guard::*;
 pub use hub::*;
 pub use inventory::*;
-pub use lines::{LineReader, LogLevel, LogLine};
+pub use lines::{LineReader, LogField, LogLevel, LogLine, LogStream};
 pub use link::*;
 pub use logins::*;
 pub use sample::*;

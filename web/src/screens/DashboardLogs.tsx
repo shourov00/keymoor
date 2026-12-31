@@ -9,7 +9,7 @@ import { Chart, Ranking, Tile } from "../ui/charts";
 import { AsRoot, percent, useLoaded } from "./Dashboard";
 
 const keyOf = (s: LogSource) => JSON.stringify(s);
-export const logName = (s: LogSource) => (s.type === "journal" ? "Everything (system journal)" : s.type === "kernel" ? "Kernel" : s.type === "file" ? s.path : s.name.replace(/\.service$/, ""));
+export const logName = (s: LogSource) => (s.type === "journal" ? "Everything (system journal)" : s.type === "kernel" ? "Kernel" : s.type === "file" ? s.path : s.type === "containers" ? s.names.join(", ") : s.name.replace(/\.service$/, ""));
 /** The name first, because the folder is often long. */
 const optionName = (p: LogPlace) => {
   const at = p.source.type === "file" ? p.source.path.lastIndexOf("/") : -1;

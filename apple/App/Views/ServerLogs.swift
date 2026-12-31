@@ -9,6 +9,7 @@ extension LogSource {
         case .service(let n): n.replacingOccurrences(of: ".service", with: "")
         case .file(let p): p
         case .container(let n): n
+        case .containers(let n): n.joined(separator: ", ")
         }
     }
 }

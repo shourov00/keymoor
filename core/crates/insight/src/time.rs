@@ -52,6 +52,10 @@ pub fn offset(s: &str) -> Option<(i64, usize)> {
     if b.first().is_some_and(|c| matches!(c, b'Z' | b'z')) {
         return Some((0, 1));
     }
+    // PostgreSQL writes `2026-01-02 03:04:05.000 UTC`.
+    if (s.starts_with("UTC") || s.starts_with("GMT")) && !b.get(3).is_some_and(u8::is_ascii_alphanumeric) {
+        return Some((0, 3));
+    }
     let sign = match b.first()? {
         b'+' => 1,
         b'-' => -1,

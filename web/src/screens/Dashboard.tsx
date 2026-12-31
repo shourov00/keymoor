@@ -7,6 +7,7 @@ import { Store, useStore } from "../app/store";
 import type { Process, Sample } from "../core/types";
 import { Button, Empty, IconButton, menuAt, SearchField, Segments, Spinner } from "../ui";
 import { Chart, Meter, Tile } from "../ui/charts";
+import { Containers } from "./Containers";
 import { LogView, Logins, WebTraffic } from "./DashboardLogs";
 import { showFiles } from "./Files";
 import { monitorServer } from "./Monitor";
@@ -16,6 +17,7 @@ import { Services } from "./Services";
 
 const tabs: { id: DashTab; name: string }[] = [
   { id: "overview", name: "Overview" },
+  { id: "containers", name: "Containers" },
   { id: "logs", name: "Logs" },
   { id: "web", name: "Web traffic" },
   { id: "logins", name: "Logins" },
@@ -95,6 +97,7 @@ function Looking({ s, tab }: { s: Server; tab: DashTab }) {
         <div className="note bad" role="alert"><CircleAlert size={18} aria-hidden /><span className="grow">{v.problem ? v.problem.charAt(0).toUpperCase() + v.problem.slice(1) : "The connection ended."}</span><Button tight icon={RefreshCw} onClick={() => s.watch()}>Connect again</Button></div>
       )}
       {tab === "overview" && <Overview s={s} />}
+      {tab === "containers" && <Containers s={s} />}
       {tab === "logs" && <LogView s={s} />}
       {tab === "web" && <WebTraffic s={s} />}
       {tab === "logins" && <Logins s={s} />}

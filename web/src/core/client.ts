@@ -1,6 +1,6 @@
 import type { ToPage, ToWorker, TransferRequest } from "./protocol";
 import type {
-  AskingMachine, Conflict, Entry, FileEntry, Fix, ForwardState, HubAccess, HubOnServer, ImportSummary, Inventory, Kind, LinkedMachine, LinkedMachines, LoginReport, LogLine, LogPlaces, LogSource, MachineInvitation, PowerAction, Question, Sample, ServerFacts, SecurityLook, SessionState, ShellEvent, Suggestion, TerminalOptions, TransferReport, TunnelStats, Values, VaultStatus, WebReport,
+  AskingMachine, Conflict, ContainerHost, Entry, FileEntry, Fix, ForwardState, HubAccess, HubOnServer, ImportSummary, Inventory, Kind, LinkedMachine, LinkedMachines, LoginReport, LogLine, LogPlaces, LogSource, MachineInvitation, PowerAction, Question, Sample, ServerFacts, SecurityLook, SessionState, ShellEvent, Suggestion, TerminalOptions, TransferReport, TunnelStats, Values, VaultStatus, WebReport,
 } from "./types";
 
 export class CoreError extends Error {
@@ -363,6 +363,7 @@ export class InspectorLink {
   web = (source: LogSource, minutes: number | null) => this.do<WebReport>("web", { source, minutes });
   logins = (minutes: number) => this.do<LoginReport>("logins", { minutes });
   inventory = () => this.do<Inventory>("inventory");
+  containers = () => this.do<ContainerHost>("containers");
   service = (name: string, action: PowerAction) => this.do("service", { name, action });
   container = (name: string, action: PowerAction) => this.do("container", { name, action });
   end = (pid: number, force: boolean) => this.do("end", { pid, force });
