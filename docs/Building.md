@@ -114,8 +114,8 @@ Everybody shares the project's [free allowance](https://firebase.google.com/docs
 4. Tag the commit and upload what is in `build/release`:
 
    ```sh
-   git tag v0.16.0 && git push origin v0.16.0
-   gh release create v0.16.0 build/release/*0.16.0* build/release/SHA256SUMS build/release/update.json build/release/update.json.sig --title "Keymoor 0.16.0" --notes-file build/release/notes.md
+   git tag v0.16.1 && git push origin v0.16.1
+   gh release create v0.16.1 build/release/*0.16.1* build/release/SHA256SUMS build/release/update.json build/release/update.json.sig --title "Keymoor 0.16.1" --notes-file build/release/notes.md
    ```
 
 ### The release key
@@ -131,7 +131,7 @@ cargo run --manifest-path core/Cargo.toml -p update --bin release-key -- new ~/k
 Commit the changed `release.pub`, and put `RELEASE_KEY=~/keymoor-release.key` into `.env`. Each `scripts/release-*.sh` then writes and signs `update.json` for the files of its version in `build/release`. To sign by hand:
 
 ```sh
-cargo run --manifest-path core/Cargo.toml -p update --bin release-key -- sign ~/keymoor-release.key build/release 0.16.0
+cargo run --manifest-path core/Cargo.toml -p update --bin release-key -- sign ~/keymoor-release.key build/release 0.16.1
 ```
 
 Android only installs an update that is signed with the same Android key as the installed app, so keep that key, `build/android/test.keystore` or your own, the same for every release.

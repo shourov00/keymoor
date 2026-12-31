@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "keymoor-android"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "hub",
  "jni 0.21.1",
